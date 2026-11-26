@@ -8,3 +8,5 @@ export * from './topology';
 export * from './values';
 export * from './vlans';
 export * from './remote';
+export * from './hsrp';
+export * from './vtp';
