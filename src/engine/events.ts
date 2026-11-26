@@ -1,4 +1,4 @@
-import type { DeviceId, Endpoint, LinkId, MacAddress, PortId } from '@/model';
+import type { DeviceId, Endpoint, LinkId, MacAddress, PortId, StoredFile } from '@/model';
 import type { SimTime } from './core/time';
 import type { Frame } from './frame';
 
@@ -62,7 +62,19 @@ export type StickyMacEvent = {
   mac: MacAddress;
 };
 
-export type SimEvent = FrameEvent | LinkEvent | NoteEvent | SyslogEvent | StickyMacEvent;
+/** A server's TFTP or FTP files changed, as an upload changes them, which belongs in its config. */
+export type ServerFilesEvent = {
+  kind: 'server-files';
+  id: EventId;
+  time: SimTime;
+  device: DeviceId;
+  service: 'tftp' | 'ftp';
+  /** Every file the service now keeps, in order. */
+  files: readonly StoredFile[];
+};
+
+export type SimEvent =
+  FrameEvent | LinkEvent | NoteEvent | SyslogEvent | StickyMacEvent | ServerFilesEvent;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
