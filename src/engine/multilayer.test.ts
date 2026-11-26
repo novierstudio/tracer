@@ -271,3 +271,115 @@ describe('a routed port on a multilayer switch', () => {
     });
   });
 });
+
+/**
+ * PC1, a DHCP client in VLAN 10 on MLS, and R1 beyond MLS's uplink 10.0.0.0/30 with PC2
+ * 192.168.1.10 on its own LAN. MLS lends VLAN 10's addresses itself, and runs `protocol` with R1
+ * over the uplink: a routed port, or VLAN 99's interface on an edge switchport.
+ */
+function routingUplink(uplink: 'routed port' | 'VLAN interface', protocol: readonly string[]) {
+  const lab = labBuilder();
+  const mls = lab.switch('MLS', {}, MULTILAYER);
+  const r1 = lab.router('R1', {
+    'GigabitEthernet0/0': '10.0.0.2/30',
+    'GigabitEthernet0/1': '192.168.1.1/24',
+  });
+  const pc1 = lab.dhcpHost('pc', 'PC1');
+  const pc2 = lab.host('pc', 'PC2', '192.168.1.10/24', '192.168.1.1');
+  lab.connect(pc1, 'FastEthernet0', mls, 'FastEthernet0/1');
+  lab.connect(pc2, 'FastEthernet0', r1, 'GigabitEthernet0/1');
+  lab.connect(mls, 'GigabitEthernet0/1', r1, 'GigabitEthernet0/0');
+  const uplinkLines =
+    uplink === 'routed port'
+      ? ['interface GigabitEthernet0/1', ' no switchport']
+      : [
+          'vlan 99',
+          'interface GigabitEthernet0/1',
+          ' switchport access vlan 99',
+          // The port to the router forwards at once, so both ends of the link start OSPF together.
+          ' spanning-tree portfast',
+          'interface Vlan99',
+        ];
+  let topology = configure(lab.topology, mls, [
+    'ip routing',
+    ...VLANS,
+    ...uplinkLines,
+    ' ip address 10.0.0.1 255.255.255.252',
+    'exit',
+    'ip dhcp excluded-address 192.168.10.1',
+    'ip dhcp pool VLAN10',
+    ' network 192.168.10.0 255.255.255.0',
+    ' default-router 192.168.10.1',
+    'exit',
+    ...protocol,
+  ]);
+  topology = configure(topology, r1, protocol);
+  return { topology, mls, r1, pc1, pc2 };
+}
+
+const OSPF = ['router ospf 1', ' network 0.0.0.0 255.255.255.255 area 0'];
+const RIP = [
+  'router rip',
+  ' version 2',
+  ' no auto-summary',
+  ' network 10.0.0.0',
+  ' network 192.168.1.0',
+  ' network 192.168.10.0',
+];
+const CONVERGED = simTime(60_000);
+
+describe('routing protocols on a multilayer switch', () => {
+  /** The routes from `source` the device installed, as `network via next hop`. */
+  const learned = (sim: ReturnType<typeof simulate>['sim'], id: DeviceId, source: string) =>
+    expectOk(sim.routes(id)).flatMap((route) =>
+      route.source === source && 'via' in route
+        ? [`${route.prefix.address}/${route.prefix.prefixLength} via ${route.via}`]
+        : [],
+    );
+
+  it.each(['routed port', 'VLAN interface'] as const)(
+    'forms a FULL OSPF adjacency with a router over a %s and trades routes',
+    (uplink) => {
+      const { topology, mls, r1 } = routingUplink(uplink, OSPF);
+      const { sim } = simulate(topology, CONVERGED);
+
+      const neighbors = (id: DeviceId) =>
+        expectOk(sim.routingProtocols(id)).ospf!.interfaces.flatMap((iface) =>
+          iface.neighbors.map((n) => `${n.address} ${n.state}`),
+        );
+      expect(neighbors(mls)).toEqual(['10.0.0.2 full']);
+      expect(neighbors(r1)).toEqual(['10.0.0.1 full']);
+      expect(learned(sim, mls, 'ospf')).toEqual(['192.168.1.0/24 via 10.0.0.2']);
+      // VLAN 20 has no port up, so its interface is down and its network unadvertised.
+      expect(learned(sim, r1, 'ospf')).toEqual(['192.168.10.0/24 via 10.0.0.1']);
+    },
+  );
+
+  it('learns and advertises RIP routes', () => {
+    const { topology, mls, r1 } = routingUplink('routed port', RIP);
+    const { sim } = simulate(topology, CONVERGED);
+
+    expect(learned(sim, mls, 'rip')).toEqual(['192.168.1.0/24 via 10.0.0.2']);
+    expect(learned(sim, r1, 'rip')).toEqual(['192.168.10.0/24 via 10.0.0.1']);
+  });
+
+  it('lends a VLAN its addresses and gateway, and the PC reaches past the router', () => {
+    const { topology, pc1 } = routingUplink('routed port', OSPF);
+    const { sim, ping } = simulate(topology, CONVERGED);
+
+    expect(expectOk(sim.hostIp(pc1))).toMatchObject({
+      kind: 'leased',
+      address: { address: '192.168.10.2', prefixLength: 24 },
+      gateway: '192.168.10.1',
+      server: '192.168.10.1',
+    });
+    expect(ping(pc1, '192.168.1.10')).toEqual(['192.168.1.10', '192.168.1.10']);
+  });
+
+  it('runs no routing protocol without ip routing', () => {
+    const { topology, mls } = routingUplink('routed port', OSPF);
+    const { sim } = simulate(configure(topology, mls, ['no ip routing']), CONVERGED);
+
+    expect(expectOk(sim.routingProtocols(mls)).ospf).toBeUndefined();
+  });
+});
