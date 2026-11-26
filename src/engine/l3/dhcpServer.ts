@@ -17,7 +17,7 @@ import {
   type Ipv4Packet,
 } from '../pdu';
 import { interfacesOf, type IpContext } from './context';
-import { isLan, ownsAddress, routesPackets, type IpInterface } from './interfaces';
+import { isLan, ownsAddress, routesPackets, routingDevice, type IpInterface } from './interfaces';
 import { compareAddresses, inPrefix, ipv4ToUint32, uint32ToIpv4 } from './ipv4';
 import { broadcastOn, originate } from './output';
 import { udp } from './udp';
@@ -72,15 +72,15 @@ function poolFor(config: DhcpServerConfig, address: Ipv4Address): [string, Pool]
   return best;
 }
 
-/** Every address configured on the router, which no pool may lend whether or not it is up. */
+/** Every address configured on the device, which no pool may lend whether or not it is up. */
 function ownAddresses(ctx: IpContext): Set<number> {
-  const { device } = ctx;
-  if (device.kind !== 'router') return new Set();
-  const { interfaces, subinterfaces, virtualInterfaces } = device.config;
-  const configured = [
-    ...Object.values(interfaces),
-    ...Object.values(subinterfaces),
-    ...Object.values(virtualInterfaces),
+  const device = routingDevice(ctx.device);
+  if (!device) return new Set();
+  const { config } = device;
+  const configured: readonly { ipv4?: Ipv4Cidr }[] = [
+    ...Object.values(config.interfaces),
+    ...('subinterfaces' in config ? Object.values(config.subinterfaces) : []),
+    ...Object.values(config.virtualInterfaces),
   ];
   return new Set(
     configured.flatMap((iface) => (iface.ipv4 ? [ipv4ToUint32(iface.ipv4.address)] : [])),
@@ -185,8 +185,7 @@ const replyHeader = (request: DhcpMessage, yiaddr: Ipv4Address = UNSPECIFIED_ADD
  * silent, as IOS does.
  */
 function serve(ctx: IpContext, message: DhcpMessage, arrival: IpInterface | undefined) {
-  const { device } = ctx;
-  const config = device.kind === 'router' ? device.config.dhcp : undefined;
+  const config = routingDevice(ctx.device)?.config.dhcp;
   if (!config) return;
   const network = isSet(message.giaddr)
     ? message.giaddr
