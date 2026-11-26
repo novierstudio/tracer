@@ -147,9 +147,18 @@ describe('parseCommand', () => {
     expect(HELP.join('\n')).toContain('nslookup <name>');
   });
 
+  it('reads ftp with an IPv4 target', () => {
+    expect(parsed('ftp 192.168.1.20')).toEqual({ kind: 'ftp', target: '192.168.1.20' });
+    expect(parsed('ftp')).toEqual({ error: ['', 'Usage: ftp target', ''] });
+    expect(parsed('ftp server')).toEqual({
+      error: ['% Unknown command or computer name, or unable to find computer address'],
+    });
+  });
+
   it('reads help and cls, and refuses anything else', () => {
     expect(parsed('help')).toEqual({ kind: 'help' });
     expect(parsed('CLS')).toEqual({ kind: 'cls' });
+    expect(parsed('dir')).toEqual({ kind: 'dir' });
     expect(parsed('enable')).toEqual({ error: ['Invalid Command.'] });
     expect(HELP.join('\n')).toContain('ping <ip>');
   });

@@ -345,6 +345,20 @@ describe('the Command Prompt', () => {
     expect(await run('ipconfig')).toContain('   IPv4 Address. . . . . . . . . . . : 192.168.1.10');
   });
 
+  it('lists the disk with dir, the sample file when nothing else was saved', async () => {
+    const { run } = await prompt(scripted([]).backend);
+    expect(await run('dir')).toEqual([
+      '',
+      'Volume in drive C has no label.',
+      'Volume Serial Number is 5E12-4AF3',
+      'Directory of C:\\',
+      '',
+      '01/01/2026  12:00 AM                26 sampleFile.txt',
+      '               1 File(s)             26 bytes',
+      '',
+    ]);
+  });
+
   it('clears the screen and the replay with cls', async () => {
     const { run, type, screen, idle, tty } = await prompt(scripted([]).backend);
     await run('help');
