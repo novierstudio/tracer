@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DnsLookup, FetchEvent, PingEvent, TraceEvent } from '@/engine/api';
+import type {
+  DnsLookup,
+  FetchEvent,
+  FtpEvent,
+  FtpRequest,
+  MailOutcome,
+  PingEvent,
+  TraceEvent,
+} from '@/engine/api';
 import { DeviceId, Ipv4Address, Ipv6Address } from '@/model';
 import { createEditorStore } from '@/model/store';
 import type { PingReply, TraceProbe } from './backend';
@@ -12,8 +20,12 @@ const client = vi.hoisted(() => ({
   dhcpRenew: vi.fn(),
   resolve: vi.fn(),
   browse: vi.fn(),
+  ftpOpen: vi.fn(),
+  mail: vi.fn(),
   onBatch: vi.fn(),
   sim: {
+    ftpSend: vi.fn(),
+    ftpClose: vi.fn(),
     arpTable: vi.fn(),
     clearArp: vi.fn(),
     cancel: vi.fn(),
@@ -278,5 +290,89 @@ describe('the engine host backend, DNS and the web', () => {
     await expect(
       backend.browse(PC, TARGET, () => {}, new AbortController().signal),
     ).rejects.toThrow('The page could not load: this device cannot do that.');
+  });
+
+  describe('FTP', () => {
+    // A fresh backend each time, so it subscribes to batches after the mocks were cleared.
+    let backend: ReturnType<typeof engineBackend>;
+    beforeEach(() => {
+      backend = engineBackend(createEditorStore());
+    });
+    const SERVER_IP = ip('192.168.1.20');
+    /** A server that answers each request with `226`, after the clock moves on by 80 ms. */
+    function serving() {
+      let listen!: (event: FtpEvent) => void;
+      let seq = 0;
+      client.ftpOpen.mockImplementation(async (_d, _s, listener: (event: FtpEvent) => void) => {
+        listen = listener;
+        setTimeout(() => listener({ kind: 'open', greeting: { code: 220, text: 'Welcome' } }), 1);
+        return { ok: true, value: 7 };
+      });
+      const sent: FtpRequest[] = [];
+      client.sim.ftpSend.mockImplementation(async (_handle, request: FtpRequest) => {
+        sent.push(request);
+        setTimeout(() => {
+          batch(80 * (seq + 1));
+          listen({
+            kind: 'result',
+            seq: ++seq,
+            result: { request: request.kind, reply: { code: 226, text: 'Transfer complete.' } },
+          });
+        }, 1);
+      });
+      return { sent, listen: (event: FtpEvent) => listen(event) };
+    }
+    /** Plays a batch at simulated time `now` to the backend's clock. */
+    const batch = (now: number) => {
+      for (const [onBatch] of client.onBatch.mock.calls) onBatch({ now });
+    };
+
+    it('opens a session, sends requests one at a time and times each', async () => {
+      const { sent } = serving();
+      const opened = await backend.ftp(PC, SERVER_IP);
+      if (opened.kind !== 'open') throw new Error('did not open');
+      expect(opened.session.greeting).toEqual({ code: 220, text: 'Welcome' });
+      const first = opened.session.send({ kind: 'user', name: 'cisco' });
+      const second = opened.session.send({ kind: 'list' });
+      expect((await first)?.result.request).toBe('user');
+      expect(sent).toHaveLength(2);
+      expect(await second).toMatchObject({ result: { request: 'list' }, elapsedMs: 80 });
+      expect(client.ftpOpen).toHaveBeenCalledWith(PC, '192.168.1.20', expect.any(Function));
+    });
+
+    it('ends the session from this side, and answers later requests with nothing', async () => {
+      serving();
+      const opened = await backend.ftp(PC, SERVER_IP);
+      if (opened.kind !== 'open') throw new Error('did not open');
+      opened.session.close();
+      await opened.session.closed;
+      expect(client.sim.ftpClose).toHaveBeenCalledWith(7);
+      expect(await opened.session.send({ kind: 'list' })).toBeUndefined();
+      expect(client.sim.ftpSend).not.toHaveBeenCalled();
+    });
+
+    it('says why a session did not open', async () => {
+      client.ftpOpen.mockImplementation(async (_d, _s, listener: (event: FtpEvent) => void) => {
+        setTimeout(() => listener({ kind: 'failed', why: 'timeout' }), 1);
+        return { ok: true, value: 7 };
+      });
+      expect(await backend.ftp(PC, SERVER_IP)).toEqual({ kind: 'failed', why: 'timeout' });
+    });
+  });
+
+  it('resolves a mail request with its outcome', async () => {
+    const outcome: MailOutcome = { kind: 'sent', server: ip('192.168.1.20') };
+    client.mail.mockImplementation(async (_d, _r, listener: (o: MailOutcome) => void) => {
+      setTimeout(() => listener(outcome), 1);
+      return { ok: true, value: undefined };
+    });
+    const request = {
+      kind: 'receive',
+      server: 'mail.lab.local',
+      username: 'u',
+      password: 'p',
+    } as const;
+    expect(await backend.mail(PC, request)).toEqual(outcome);
+    expect(client.mail).toHaveBeenCalledWith(PC, request, expect.any(Function));
   });
 });

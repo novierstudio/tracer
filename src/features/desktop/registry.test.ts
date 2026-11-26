@@ -31,6 +31,8 @@ function setup() {
     releaseDhcp: async () => {},
     nslookup: async () => ({ kind: 'no-server' }),
     browse: async () => {},
+    ftp: async () => ({ kind: 'failed', why: 'timeout' }),
+    mail: async () => ({ kind: 'failed', failure: { kind: 'timeout' } }),
   };
   return { ...lab, store, aborted, prompts: createHostPromptRegistry(store, backend) };
 }

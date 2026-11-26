@@ -99,6 +99,8 @@ function scripted(
     releaseDhcp: async () => {},
     nslookup: async () => ({ kind: 'no-server' }),
     browse: async () => {},
+    ftp: async () => ({ kind: 'failed', why: 'timeout' }),
+    mail: async () => ({ kind: 'failed', failure: { kind: 'timeout' } }),
   };
   return { backend, calls, cleared, signals };
 }
@@ -380,6 +382,8 @@ describe('the Command Prompt', () => {
       releaseDhcp: () => Promise.reject(new Error('IPCONFIG: no engine')),
       nslookup: () => Promise.reject(new Error("*** Can't look up www.lab.local: no engine")),
       browse: () => Promise.reject(new Error('no engine')),
+      ftp: () => Promise.reject(new Error('no engine')),
+      mail: () => Promise.reject(new Error('no engine')),
     };
     const { run } = await prompt(failing);
     expect(await run('arp -a')).toEqual(['ARP: no engine', '']);
