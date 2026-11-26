@@ -4,6 +4,7 @@ import { connectSimulation } from './controller';
 import { exposeSimClient } from './devHandle';
 import { trackHostAddresses } from './hostAddresses';
 import { trackLinkStates } from './linkState';
+import { trackServerFiles } from './serverFiles';
 import { trackStickyMacs } from './stickyMacs';
 import { consoles, trackSyslog } from '@/features/terminal/registry';
 
@@ -22,6 +23,7 @@ export function useEngine(): EngineState {
     let stopTracking: (() => void) | undefined;
     let stopAddresses: (() => void) | undefined;
     let stopSticky: (() => void) | undefined;
+    let stopFiles: (() => void) | undefined;
     let stopSyslog: (() => void) | undefined;
     let disconnect: (() => void) | undefined;
     import('@/engine/client')
@@ -32,6 +34,7 @@ export function useEngine(): EngineState {
           stopTracking = trackLinkStates(client);
           stopAddresses = trackHostAddresses(client, editorStore);
           stopSticky = trackStickyMacs(client, editorStore);
+          stopFiles = trackServerFiles(client, editorStore);
           stopSyslog = trackSyslog(client, consoles);
           disconnect = connectSimulation(client);
           exposeSimClient(client);
@@ -47,6 +50,7 @@ export function useEngine(): EngineState {
       stopTracking?.();
       stopAddresses?.();
       stopSticky?.();
+      stopFiles?.();
       stopSyslog?.();
       disconnect?.();
     };
