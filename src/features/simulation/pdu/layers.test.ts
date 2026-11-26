@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AppTcpPayload, AppUdpPayload } from '@/engine/apps';
 import type { Frame } from '@/engine/frame';
 import { httpText, type HttpMessage } from '@/engine/http';
 import {
@@ -248,7 +249,54 @@ const lacp = control(SLOW_PROTOCOLS_MAC, lacpPdu);
 const pagp = control(CDP_MAC, pagpPdu);
 
 /** Every PDU kind the engine sends, by name. */
+/** An application message between two hosts, over UDP or TCP from port 50000 to `port`. */
+function appFrame(port: number, payload: AppUdpPayload | AppTcpPayload): Frame {
+  const flags = { syn: false, ack: true, fin: false, rst: false, psh: true };
+  const transport: Ipv4Packet['payload'] =
+    payload.kind === 'tftp' || payload.kind === 'ntp' || payload.kind === 'syslog'
+      ? { kind: 'udp', srcPort: 50000, dstPort: port, payload }
+      : {
+          kind: 'tcp',
+          srcPort: 50000,
+          dstPort: port,
+          seq: 1,
+          ack: 1,
+          flags,
+          window: 65535,
+          payload,
+        };
+  return {
+    kind: 'ethernet',
+    dst: mac(2),
+    src: mac(1),
+    payload: { ...echo, payload: transport },
+  };
+}
+
 const FRAMES: Record<string, Frame> = {
+  'TFTP write request': appFrame(69, { kind: 'tftp', op: 'wrq', file: 'R1-confg', mode: 'octet' }),
+  'TFTP data': appFrame(50001, { kind: 'tftp', op: 'data', block: 1, data: 'hostname R1' }),
+  'TFTP ack': appFrame(50001, { kind: 'tftp', op: 'ack', block: 0 }),
+  'TFTP error': appFrame(50001, { kind: 'tftp', op: 'error', code: 1, message: 'File not found' }),
+  'NTP reply': appFrame(123, {
+    kind: 'ntp',
+    mode: 'server',
+    stratum: 1,
+    poll: 4,
+    reference: '127.127.1.1',
+    originate: 727_747_200_000,
+    transmit: 1_767_225_600_123,
+  }),
+  Syslog: appFrame(514, {
+    kind: 'syslog',
+    facility: 23,
+    severity: 5,
+    text: '*Mar  1 00:01:02.003: %SYS-5-CONFIG_I: Configured from console by console',
+  }),
+  'FTP command': appFrame(21, { kind: 'ftp', text: 'USER cisco' }),
+  'FTP data': appFrame(50002, { kind: 'ftp-data', text: 'hello' }),
+  'SMTP reply': appFrame(25, { kind: 'smtp', text: '250 OK' }),
+  'POP3 listing': appFrame(110, { kind: 'pop3', text: '+OK 1 messages\r\n1 60\r\n.' }),
   'ARP request': arpRequest,
   'ICMP echo': { kind: 'ethernet', dst: mac(2), src: mac(1), payload: echo },
   'ICMP time exceeded': timeExceeded,
@@ -359,6 +407,21 @@ const bytesOf = (dissection: Dissection, id: string) => {
 };
 
 describe('dissect', () => {
+  it('names the server services and sums each message up', () => {
+    const summary = (name: string) =>
+      dissect(FRAMES[name]!)
+        .layers.map((layer) => `${layer.name}: ${layer.summary}`)
+        .at(-1);
+    expect(summary('TFTP write request')).toBe('TFTP: Write request, File: R1-confg');
+    expect(summary('TFTP data')).toBe('TFTP: Data block 1, 11 bytes');
+    expect(summary('NTP reply')).toBe('NTP: server reply, stratum 1');
+    expect(summary('FTP command')).toBe('FTP: USER cisco');
+    expect(summary('POP3 listing')).toBe('POP3: +OK 1 messages');
+    expect(field(dissect(FRAMES['Syslog']!), 'syslog.priority')!.value).toBe(
+      '<189> (facility local7, notifications)',
+    );
+  });
+
   it.each(Object.entries(FRAMES))('labels and explains every field of an %s', (_, frame) => {
     const dissection = dissect(frame);
     for (const { label, value, explain } of fieldsOf(dissection)) {
