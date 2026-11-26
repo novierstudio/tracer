@@ -135,7 +135,7 @@ describe('TFTP', () => {
     });
     expect(put).toEqual([
       { kind: 'block', block: 1 },
-      { kind: 'done', bytes: config.length, content: config },
+      { kind: 'done', bytes: config.length, content: config, elapsed: expect.any(Number) },
     ]);
     const stored = sim.engine.log
       .since(mark)
@@ -145,7 +145,7 @@ describe('TFTP', () => {
     ]);
 
     const get = transfer(sim, r1, { op: 'get', server: ip('192.168.1.20'), file: 'R1-confg' });
-    expect(get.at(-1)).toEqual({ kind: 'done', bytes: config.length, content: config });
+    expect(get.at(-1)).toMatchObject({ kind: 'done', bytes: config.length, content: config });
   });
 
   it('splits a file into 512-byte blocks and ends with a short one', () => {
