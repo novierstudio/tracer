@@ -11,27 +11,24 @@ import { fileSession } from '@/features/files/session';
 import { ConfigWindows } from '@/features/inspector/ConfigWindows';
 import { canOpenSelected, openSelectedWindow } from '@/features/inspector/windows';
 import { OnboardingLayer } from '@/features/onboarding/OnboardingLayer';
-import { PalettePanel, type PaletteSection } from '@/features/palette/PalettePanel';
+import { DeviceStrip, type PaletteSection } from '@/features/palette/DeviceStrip';
 import { LabSettingsDialog } from '@/features/settings/LabSettings';
 import { BottomPanel } from '@/features/simulation/BottomPanel';
 import { simulation } from '@/features/simulation/controller';
 import { useSimulation } from '@/features/simulation/store';
 import { Button } from '@/ui/button';
 import { cn } from '@/ui/cn';
-import { Dialog, SheetContent } from '@/ui/dialog';
 import { editorStore } from '@/model/store';
 import { Kbd } from '@/ui/kbd';
 import { readJson, safeStorage } from '../storage';
-import { useMediaQuery } from '../useMediaQuery';
 import { HelpDialogs, type HelpDialog } from './HelpDialogs';
 import { Rail } from './Rail';
 import { formatShortcut, matchShortcut, SHORTCUTS, type ShortcutId } from './shortcuts';
 import { StatusBar } from './StatusBar';
 import { TopBar, type Mode } from './TopBar';
 
-// At or above this width the palette docks; below it it opens as a drawer.
-const DOCKED_QUERY = '(min-width: 1280px)';
 const BOTTOM_MIN_PX = 140;
+const STRIP_KEY = 'tracer.layout.deviceStrip';
 
 function usePersistedLayout(id: string, panelIds: string[], fallback?: Layout) {
   const key = `tracer.layout.${id}`;
@@ -100,29 +97,30 @@ function isEditable(target: EventTarget | null) {
 }
 
 export function Shell() {
-  const docked = useMediaQuery(DOCKED_QUERY);
   const mode = useSimulation((state) => state.mode);
   const [focus, setFocus] = useState(false);
-  const [drawer, setDrawer] = useState(false);
   const [section, setSection] = useState<PaletteSection>('devices');
   const [help, setHelp] = useState<HelpDialog | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
 
-  const sideLayout = usePersistedLayout('side', ['palette', 'workspace']);
   const bottomLayout = usePersistedLayout('bottom', ['canvas', 'bottom'], {
     canvas: 100,
     bottom: 0,
   });
-  const palette = useCollapsible({ initiallyCollapsed: sideLayout.defaultLayout?.palette === 0 });
+  const [stripOpen, setStripOpen] = useState(
+    () => readJson(STRIP_KEY, (value) => (typeof value === 'boolean' ? value : undefined)) ?? true,
+  );
   const bottom = useCollapsible({
     initiallyCollapsed: bottomLayout.defaultLayout?.bottom === 0,
     minPx: BOTTOM_MIN_PX,
     openSize: '35%',
   });
 
-  const paletteOpen = docked ? !palette.collapsed : drawer;
-  const openPalette = () => (docked ? palette.expand() : setDrawer(true));
-  const togglePalette = () => (docked ? palette.toggle() : setDrawer((open) => !open));
+  const showStrip = (open: boolean) => {
+    setStripOpen(open);
+    safeStorage.setItem(STRIP_KEY, JSON.stringify(open));
+  };
+  const toggleStrip = () => showStrip(!stripOpen);
 
   const changeMode = (next: Mode) => {
     simulation.setMode(next);
@@ -130,9 +128,9 @@ export function Shell() {
   };
 
   const selectSection = (next: PaletteSection) => {
-    if (paletteOpen && section === next) return togglePalette();
+    if (stripOpen && section === next) return showStrip(false);
     setSection(next);
-    openPalette();
+    showStrip(true);
   };
 
   const runShortcut = (id: ShortcutId, event?: KeyboardEvent) => {
@@ -149,7 +147,7 @@ export function Shell() {
       save: () => void fileSession.save(),
       saveAs: () => void fileSession.saveAs(),
       open: () => void fileSession.open(),
-      togglePalette: panelAction(openPalette, togglePalette),
+      togglePalette: panelAction(() => showStrip(true), toggleStrip),
       toggleBottom: panelAction(bottom.expand, bottom.toggle),
       focusMode: () => setFocus((on) => !on),
       toggleMode: () => changeMode(mode === 'realtime' ? 'simulation' : 'realtime'),
@@ -182,7 +180,7 @@ export function Shell() {
     <Group
       orientation="vertical"
       id="bottom"
-      className="min-w-0 flex-1"
+      className="min-h-0 flex-1"
       defaultLayout={bottomLayout.defaultLayout}
       onLayoutChanged={bottomLayout.onLayoutChanged}
     >
@@ -217,6 +215,14 @@ export function Shell() {
     </Group>
   );
 
+  // The device strip docks under the canvas and the Events/Terminal panel, always in reach.
+  const workspaceWithStrip = (
+    <div className="flex min-w-0 flex-1 flex-col">
+      {workspace}
+      {stripOpen && <DeviceStrip section={section} onSectionChange={setSection} inert={focus} />}
+    </div>
+  );
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <div inert={focus} className="contents">
@@ -226,51 +232,17 @@ export function Shell() {
           onOpenHelp={setHelp}
           onOpenCommands={() => setCommandsOpen(true)}
           panels={{
-            palette: { id: 'togglePalette', open: paletteOpen, onToggle: togglePalette },
+            palette: { id: 'togglePalette', open: stripOpen, onToggle: toggleStrip },
             bottom: { id: 'toggleBottom', open: !bottom.collapsed, onToggle: bottom.toggle },
           }}
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <Rail active={paletteOpen ? section : null} onSelect={selectSection} inert={focus} />
-        {docked ? (
-          <Group
-            id="side"
-            className="min-w-0 flex-1"
-            defaultLayout={sideLayout.defaultLayout}
-            onLayoutChanged={sideLayout.onLayoutChanged}
-          >
-            <Panel
-              id="palette"
-              panelRef={palette.ref}
-              onResize={palette.onResize}
-              collapsible
-              minSize={200}
-              maxSize={360}
-              defaultSize={248}
-              groupResizeBehavior="preserve-pixel-size"
-              inert={focus}
-            >
-              {!palette.collapsed && <PalettePanel section={section} />}
-            </Panel>
-            <ResizeHandle orientation="horizontal" />
-            <Panel id="workspace" minSize={400} className="flex">
-              {workspace}
-            </Panel>
-          </Group>
-        ) : (
-          workspace
-        )}
+        <Rail active={stripOpen ? section : null} onSelect={selectSection} inert={focus} />
+        {workspaceWithStrip}
       </div>
       <StatusBar mode={mode} onOpenHelp={setHelp} inert={focus} />
 
-      {!docked && (
-        <Dialog open={drawer} onOpenChange={setDrawer}>
-          <SheetContent title="Device palette" side="left">
-            <PalettePanel section={section} />
-          </SheetContent>
-        </Dialog>
-      )}
       <ConfigWindows />
       <HelpDialogs open={help} onOpenChange={setHelp} />
       <CommandPalette open={commandsOpen} onOpenChange={setCommandsOpen} />

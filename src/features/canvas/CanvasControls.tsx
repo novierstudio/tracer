@@ -13,13 +13,14 @@ import {
 import { useEffect, type ReactNode } from 'react';
 import { formatShortcut, type ShortcutId } from '@/app/shell/shortcuts';
 import { useEditor } from '@/model/react';
-import type { Cable, DeviceId } from '@/model';
+import type { DeviceId } from '@/model';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { Segmented } from '@/ui/segmented';
 import { Tooltip } from '@/ui/tooltip';
 import { ANNOTATION_TOOLS, isDrawTool, type AnnotationTool } from './annotations';
-import { CABLE_CHOICES, shortPortName, type CableChoice } from './cables';
+import { CableSwatch, CABLE_TOOLBAR_LABELS } from './CableSwatch';
+import { CABLE_CHOICES, shortPortName } from './cables';
 import { cableTool, useCableTool, type CableStep } from './cableTool';
 import { ALIGN_EDGES } from './arrange';
 import {
@@ -71,45 +72,6 @@ function ToolButton({
     </Tooltip>
   );
 }
-
-const SWATCH: Record<Cable, string> = {
-  straight: 'M1 5h18',
-  crossover: 'M1 5h18',
-  fiber: 'M1 5h18',
-  coaxial: 'M1 5h18',
-  serial: 'M1 5h6l2-4 2 8 2-4h6',
-  console: 'M1 5h18',
-  // A coiled cord, as a phone line has.
-  phone: 'M1 5h4c1-3 2-3 3 0s2 3 3 0 2-3 3 0h4',
-};
-
-/** A short sample of how each cable type is drawn on the canvas. */
-function CableSwatch({ cable }: { cable: CableChoice }) {
-  return (
-    <svg viewBox="0 0 20 10" className="!h-2.5 !w-5" aria-hidden data-cable={cable}>
-      {cable === 'auto' ? (
-        <>
-          <path d="M1 5h7" className="cable-swatch" />
-          <path d="M12 5h7" className="cable-swatch" strokeDasharray="2.5 2" />
-          <circle cx="10" cy="5" r="1.5" fill="currentColor" />
-        </>
-      ) : (
-        <path d={SWATCH[cable]} className="cable-swatch" />
-      )}
-    </svg>
-  );
-}
-
-const CABLE_TOOLBAR_LABELS: Record<CableChoice, string> = {
-  auto: 'Auto',
-  straight: 'Straight',
-  crossover: 'Crossover',
-  fiber: 'Fiber',
-  coaxial: 'Coaxial',
-  serial: 'Serial',
-  console: 'Console',
-  phone: 'Phone',
-};
 
 const CABLE_OPTIONS = CABLE_CHOICES.map((cable) => ({
   value: cable,

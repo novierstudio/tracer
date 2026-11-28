@@ -247,3 +247,13 @@ export function terminalIn(page: Page, scope: Locator) {
     },
   };
 }
+
+/** Finds a model in the device strip by searching for it, then drags it onto the canvas. */
+export async function dropDevice(page: Page, name: string, x: number, y: number) {
+  const strip = page.getByRole('complementary', { name: 'Device palette' });
+  await strip.getByRole('searchbox', { name: 'Search devices' }).fill(name);
+  await strip
+    .getByRole('listitem')
+    .getByText(name, { exact: true })
+    .dragTo(page.getByRole('main', { name: 'Canvas' }), { targetPosition: { x, y } });
+}

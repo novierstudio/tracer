@@ -34,7 +34,7 @@ test('configures the selected router from the Terminal tab', async ({ page }) =>
 
   await terminal.run('int g0/0', 'Core(config-if)#');
   await terminal.run('ip add 10.0.0.1 255.255.255.0', 'Core(config-if)#');
-  await terminal.run('do sh ver', 'Core(config-if)#');
+  await terminal.run('do sh ver | include uptime', 'Core(config-if)#');
   expect(await terminal.rows()).toContain('Core uptime is 0 minutes');
   await terminal.run('end', 'Core#');
 });

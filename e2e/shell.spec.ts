@@ -160,21 +160,23 @@ test.describe('phone', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test('has no horizontal scroll, opens the palette as a drawer and config full screen', async ({
+  test('has no horizontal scroll, scrolls the device strip inside itself and opens config full screen', async ({
     page,
   }) => {
     await openLab(page);
     const r = regions(page);
 
     await expect(r.canvas).toBeVisible();
-    await expect(r.palette).toBeHidden();
-    expect(await horizontalOverflow(page)).toBe(0);
-
-    await r.rail.getByRole('button', { name: 'Devices' }).click();
-    await expect(page.getByRole('dialog', { name: 'Device palette' })).toBeVisible();
     await expect(r.palette).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
-    await page.getByRole('button', { name: 'Close' }).click();
+    const models = r.palette.getByRole('list', { name: 'Routers' });
+    expect(await models.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
+
+    await r.rail.getByRole('button', { name: 'Devices' }).click();
+    await expect(r.palette).toBeHidden();
+    await r.rail.getByRole('button', { name: 'Connections' }).click();
+    await expect(r.palette.getByRole('list', { name: 'Connections' })).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
 
     const win = await openConfig(page, 'R1');
     expect(await win.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });

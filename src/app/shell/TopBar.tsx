@@ -1,10 +1,10 @@
 import {
   ChevronDownIcon,
+  GalleryHorizontalIcon,
   InfoIcon,
   KeyboardIcon,
   LayoutGridIcon,
   PanelBottomIcon,
-  PanelLeftIcon,
   PlayIcon,
   RadioIcon,
   Redo2Icon,
@@ -51,7 +51,7 @@ const MODE_OPTIONS = [
 ] as const;
 
 const PANEL_ICONS = {
-  togglePalette: PanelLeftIcon,
+  togglePalette: GalleryHorizontalIcon,
   toggleBottom: PanelBottomIcon,
 } as const satisfies Partial<Record<ShortcutId, unknown>>;
 

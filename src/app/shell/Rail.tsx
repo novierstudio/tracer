@@ -2,7 +2,7 @@ import {
   PALETTE_SECTIONS,
   SECTION_INFO,
   type PaletteSection,
-} from '@/features/palette/PalettePanel';
+} from '@/features/palette/DeviceStrip';
 import { Button } from '@/ui/button';
 import { Tooltip } from '@/ui/tooltip';
 

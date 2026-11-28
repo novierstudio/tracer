@@ -90,15 +90,31 @@ export function focusCanvas() {
 
 const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
 
-// Keeps fitted devices, and the labels under them, clear of the tool bar above and of the
-// minimap, zoom controls and tool hint along the bottom.
-export const FIT_VIEW = {
-  padding: { top: '72px', right: '56px', bottom: '176px', left: '56px' },
-  maxZoom: 1.25,
-} as const;
+// Room a card over the canvas's left edge takes, such as a sample's checklist. Fitting keeps devices
+// clear of it on a canvas wide enough to spare it.
+let leftCard = 0;
+
+// Keeps fitted devices, and the labels under them, clear of the tool bar above, of any card on the
+// left, and of the minimap, zoom controls and tool hint along the bottom.
+export function fitOptions() {
+  const card = (mounted?.element.clientWidth ?? 0) >= 960 ? leftCard : 0;
+  return {
+    padding: { top: '72px', right: '56px', bottom: '176px', left: `${56 + card}px` } as const,
+    maxZoom: 1.25,
+  };
+}
 
 export function fitView() {
-  void mounted?.flow.fitView({ ...FIT_VIEW, duration: motion() });
+  void mounted?.flow.fitView({ ...fitOptions(), duration: motion() });
+}
+
+/** Keeps `width` pixels on the canvas's left out of fits while a card covers them, and refits. */
+export function reserveLeftCard(width: number): () => void {
+  leftCard = width;
+  if (mounted && mounted.flow.getNodes().length > 0) fitView();
+  return () => {
+    leftCard = 0;
+  };
 }
 
 export function zoomBy(direction: 'in' | 'out') {
@@ -106,6 +122,9 @@ export function zoomBy(direction: 'in' | 'out') {
   if (!flow) return;
   void (direction === 'in' ? flow.zoomIn : flow.zoomOut)({ duration: motion() });
 }
+
+/** The view's zoom, or 1 before the canvas has loaded. */
+export const canvasZoom = () => mounted?.flow.getZoom() ?? 1;
 
 export function zoomToActualSize() {
   void mounted?.flow.zoomTo(1, { duration: motion() });

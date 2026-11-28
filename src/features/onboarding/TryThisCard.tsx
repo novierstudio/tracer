@@ -1,6 +1,7 @@
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
+import { reserveLeftCard } from '@/features/canvas/controller';
 import { sampleNamed } from '@/labs/catalog';
 import { useEditor } from '@/model/react';
 import { Button } from '@/ui/button';
@@ -23,6 +24,12 @@ function StepText({ text }: { text: string }) {
   );
 }
 
+/** Keeps fitted devices out from under the card while it shows. */
+function ReserveRoom() {
+  useEffect(() => reserveLeftCard(300), []);
+  return null;
+}
+
 /**
  * The open sample's "Try this" steps, in the canvas corner. The user ticks them; nothing is
  * detected for them. Loaded on its own so the lab catalog stays out of the main bundle.
@@ -39,6 +46,7 @@ export default function TryThisCard({ hidden }: { hidden: boolean }) {
       aria-label="Try this"
       className="absolute top-3 left-3 z-10 w-72 animate-fade-in rounded-xl bg-surface-1/95 p-3 shadow-pop backdrop-blur-sm"
     >
+      <ReserveRoom />
       <div className="flex items-start justify-between gap-2 pl-1">
         <div className="flex min-w-0 flex-col">
           <h2 className="text-xs font-semibold text-fg-1">Try this</h2>

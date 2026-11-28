@@ -12,7 +12,7 @@ export const snapCentre = (value: number) => snap(value - TILE / 2) + TILE / 2;
 export const LABEL_GAP = 6;
 
 const HALF = TILE / 2;
-const LIGHT_RADIUS = 3.5;
+const LIGHT_RADIUS = 4;
 const LIGHT_OFFSET = 7;
 const PORT_LABEL_GAP = 6;
 
@@ -20,11 +20,13 @@ export type Vec = { x: number; y: number };
 export type Size = { width: number; height: number };
 type Box = { left: number; top: number; right: number; bottom: number };
 
+const TILE_BOX: Box = { left: -HALF, top: -HALF, right: HALF, bottom: HALF };
+
 /** A device's tile and the label block under it, relative to the tile centre, inside out. */
 export function footprint(label: Size): Box[] {
   const top = HALF + LABEL_GAP;
   return [
-    { left: -HALF, top: -HALF, right: HALF, bottom: HALF },
+    TILE_BOX,
     { left: -label.width / 2, top, right: label.width / 2, bottom: top + label.height },
   ];
 }
@@ -78,7 +80,10 @@ function zigzag(a: Vec, b: Vec, along: Vec, length: number): string {
   return `M${a.x},${a.y}L${point(-10, 0)}L${point(-3, 9)}L${point(3, -9)}L${point(10, 0)}L${b.x},${b.y}`;
 }
 
-/** A link drawn centre to centre, under the tiles, with its lights and port labels placed. */
+/**
+ * A link drawn from tile edge to tile edge, since the sprites sit on the canvas with nothing to
+ * hide a cable under them, with its lights and port labels placed.
+ */
 export function layoutCable(a: CableEnd, b: CableEnd, serial: boolean): CableLayout {
   const dx = b.centre.x - a.centre.x;
   const dy = b.centre.y - a.centre.y;
@@ -87,15 +92,20 @@ export function layoutCable(a: CableEnd, b: CableEnd, serial: boolean): CableLay
 
   const along = { x: dx / length, y: dy / length };
   const back = { x: -along.x, y: -along.y };
+  const at = (t: number): Vec => ({ x: a.centre.x + along.x * t, y: a.centre.y + along.y * t });
+  const [, leaveA] = crossing(along, TILE_BOX);
+  const [, leaveB] = crossing(back, TILE_BOX);
+  if (leaveA + leaveB >= length) return { path: '' };
+  const from = at(leaveA);
+  const to = at(length - leaveB);
   const path = serial
-    ? zigzag(a.centre, b.centre, along, length)
-    : `M${a.centre.x},${a.centre.y}L${b.centre.x},${b.centre.y}`;
+    ? zigzag(from, to, along, length - leaveA - leaveB)
+    : `M${from.x},${from.y}L${to.x},${to.y}`;
 
   const lightA = exitDistance(along, a.footprint) + LIGHT_OFFSET;
   const lightB = exitDistance(back, b.footprint) + LIGHT_OFFSET;
   if (lightA + lightB + 4 * LIGHT_RADIUS > length) return { path };
 
-  const at = (t: number): Vec => ({ x: a.centre.x + along.x * t, y: a.centre.y + along.y * t });
   const lights: [Vec, Vec] = [at(lightA), at(length - lightB)];
 
   // Half the label's extent along the link, so the label never overlaps its light.

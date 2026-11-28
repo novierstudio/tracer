@@ -37,7 +37,7 @@ import { formatShortcut } from '@/app/shell/shortcuts';
 import { findDeviceModel, type DeviceModelId } from '@/devices/catalog';
 import { useRegisterCommands } from '@/features/command/registry';
 import { openWindow } from '@/features/inspector/windows';
-import { ANNOTATION_DRAG_TYPE, DEVICE_DRAG_TYPE } from '@/features/palette/PalettePanel';
+import { ANNOTATION_DRAG_TYPE, DEVICE_DRAG_TYPE } from '@/features/palette/DeviceStrip';
 import { TrafficOverlay } from '@/features/simulation/TrafficOverlay';
 import type { AnnotationId, AnnotationKind, DeviceId, LinkId } from '@/model';
 import { useEditor } from '@/model/react';
@@ -47,7 +47,6 @@ import { EmptyState } from '@/ui/empty-state';
 import { AreaNode, NoteNode, ShapeNode, TextNode } from './AnnotationNodes';
 import { ANNOTATION_KINDS, ANNOTATION_TOOLS, type AnnotationTool } from './annotations';
 import { CableEdge, WirelessEdge } from './CableEdge';
-import { CanvasContextMenu, type MenuTarget } from './CanvasContextMenu';
 import { ToolHint, Toolbar, ZoomControls } from './CanvasControls';
 import { cableTool, useCableTool } from './cableTool';
 import { useCanvasUi } from './canvasUi';
@@ -55,7 +54,7 @@ import {
   addAnnotationAt,
   attachCanvas,
   canvasCommands,
-  FIT_VIEW,
+  fitOptions,
   lastPointer,
   placeDevice,
   trackPointer,
@@ -63,7 +62,7 @@ import {
 } from './controller';
 import { DeviceNode } from './DeviceNode';
 import { DrawLayer } from './DrawLayer';
-import { editText, resizeAnnotation, stopTools } from './edit';
+import { editText, resizeAnnotation } from './edit';
 import {
   applySelectChanges,
   createAnnotationMapper,
@@ -80,6 +79,7 @@ import {
 } from './flow';
 import { GRID } from './geometry';
 import { PortPicker } from './PortPicker';
+import { selectionCommands } from './selectionCommands';
 
 const NODE_TYPES = {
   device: DeviceNode,
@@ -90,8 +90,10 @@ const NODE_TYPES = {
 } satisfies Record<CanvasNode['type'] & string, unknown>;
 const EDGE_TYPES = { cable: CableEdge, wireless: WirelessEdge };
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
-const MIDDLE_BUTTON = [1];
+// Middle and right drags pan, as in Packet Tracer; the left button selects and moves.
+const PAN_BUTTONS = [1, 2];
 const MINIMAP_SIZE = { width: 176, height: 112 };
+const COMMANDS = [...canvasCommands, ...selectionCommands];
 
 // React Flow reports what the user did; the store decides. Moves only come from drags, which a
 // gesture brackets into one undo step (arrow keys go through `nudge`), and resizes from resize
@@ -191,6 +193,12 @@ function onConnect({ source, target }: Connection) {
 
 const DROP_TYPES = [DEVICE_DRAG_TYPE, ANNOTATION_DRAG_TYPE];
 
+// A right-drag pans, so the browser's menu stays shut over the canvas, except in a text field.
+function suppressContextMenu(event: MouseEvent) {
+  const target = event.target as HTMLElement;
+  if (!target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault();
+}
+
 function onDragOver(event: DragEvent) {
   if (!DROP_TYPES.some((type) => event.dataTransfer.types.includes(type))) return;
   event.preventDefault();
@@ -200,7 +208,7 @@ function onDragOver(event: DragEvent) {
 // Fit once when the canvas opens on an existing lab. React Flow's own fitView prop would instead
 // wait for the first nodes and re-centre the view under the first device dropped.
 function fitOnOpen(flow: ReactFlowInstance<CanvasNode, CanvasEdge>) {
-  if (flow.getNodes().length > 0) void flow.fitView(FIT_VIEW);
+  if (flow.getNodes().length > 0) void flow.fitView(fitOptions());
 }
 
 // React Flow tags its root with a colour mode class, and the design tokens re-scope on `.light`
@@ -280,7 +288,6 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
   const altHeld = useKeyPress('Alt');
   const colorMode = useSyncExternalStore(subscribeTheme, themeClass);
   const flow = useReactFlow<CanvasNode, CanvasEdge>();
-  const [menu, setMenu] = useState<MenuTarget | null>(null);
 
   const nodes = useNodes();
   const [toEdges] = useState(createEdgeMapper);
@@ -304,7 +311,7 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
     const canvas = element.current;
     return canvas ? attachCanvas({ flow, element: canvas }) : undefined;
   }, [flow, element]);
-  useRegisterCommands(canvasCommands);
+  useRegisterCommands(COMMANDS);
 
   // The view's zoom as a CSS variable on the canvas, for type that must stay readable zoomed out.
   useEffect(() => {
@@ -349,117 +356,82 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
     else if (annotation) addAnnotationAt(annotation, flowPoint(event));
   };
 
-  // Right-click acts on the selection when the element under the pointer is part of it, and on
-  // that element alone otherwise, as file managers and design tools do.
-  const openMenu = (target: MenuTarget) => {
-    stopTools();
-    setMenu(target);
-  };
-  const onNodeContextMenu = (event: MouseEvent, node: CanvasNode) => {
-    const { selection, select } = editorStore.getState();
-    const inSelection = isDeviceId(node.id)
-      ? selection.devices.includes(node.id)
-      : isAnnotationId(node.id) && selection.annotations.includes(node.id);
-    const count = selection.devices.length + selection.links.length + selection.annotations.length;
-    const at = flowPoint(event);
-    if (inSelection && count > 1) return openMenu({ kind: 'selection', at });
-    if (isDeviceId(node.id)) {
-      select({ devices: [node.id] });
-      openMenu({ kind: 'device', device: node.id, at });
-    } else if (isAnnotationId(node.id)) {
-      select({ annotations: [node.id] });
-      openMenu({ kind: 'annotation', annotation: node.id, at });
-    } else {
-      event.preventDefault();
-    }
-  };
-  const onEdgeContextMenu = (event: MouseEvent, edge: CanvasEdge) => {
-    if (edge.type !== 'cable') return;
-    editorStore.getState().select({ links: [edge.id as LinkId] });
-    openMenu({ kind: 'link', link: edge.id as LinkId, at: flowPoint(event) });
-  };
-
   return (
-    <CanvasContextMenu target={menu}>
-      <div
-        className="size-full"
-        onPointerMoveCapture={(event) => trackPointer(event)}
-        onPointerLeave={() => trackPointer(null)}
+    <div
+      className="size-full"
+      onPointerMoveCapture={(event) => trackPointer(event)}
+      onPointerLeave={() => trackPointer(null)}
+      onContextMenu={suppressContextMenu}
+    >
+      <ReactFlow<CanvasNode, CanvasEdge>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeDragStart={beginGesture}
+        onNodeDragStop={endGesture}
+        onSelectionDragStart={beginGesture}
+        onSelectionDragStop={endGesture}
+        onNodeClick={onNodeClick}
+        onNodeDoubleClick={onNodeDoubleClick}
+        onEdgeDoubleClick={onEdgeDoubleClick}
+        onConnect={onConnect}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        nodeOrigin={[0.5, 0.5]}
+        snapToGrid={!altHeld}
+        snapGrid={[GRID, GRID]}
+        nodesDraggable={!cabling}
+        nodesConnectable={!cabling && !editingText && !drawing}
+        connectOnClick={false}
+        connectionLineType={ConnectionLineType.Straight}
+        connectionRadius={0}
+        elementsSelectable={!cabling}
+        selectionOnDrag={!cabling}
+        selectionMode={SelectionMode.Partial}
+        multiSelectionKeyCode={MULTI_SELECT_KEYS}
+        panOnDrag={cabling || PAN_BUTTONS}
+        panOnScroll
+        deleteKeyCode={null}
+        elevateNodesOnSelect={false}
+        zoomOnDoubleClick={false}
+        minZoom={0.2}
+        maxZoom={2.5}
+        onInit={fitOnOpen}
+        colorMode={colorMode}
+        proOptions={{ hideAttribution: true }}
+        className={cn(
+          cabling && 'is-cabling',
+          drawing && 'is-drawing',
+          connecting && 'is-connecting',
+          zoomedOut && 'is-zoomed-out',
+          !portLabels && 'hide-port-labels',
+        )}
       >
-        <ReactFlow<CanvasNode, CanvasEdge>
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeDragStart={beginGesture}
-          onNodeDragStop={endGesture}
-          onSelectionDragStart={beginGesture}
-          onSelectionDragStop={endGesture}
-          onNodeClick={onNodeClick}
-          onNodeDoubleClick={onNodeDoubleClick}
-          onEdgeDoubleClick={onEdgeDoubleClick}
-          onConnect={onConnect}
-          onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={onEdgeContextMenu}
-          onSelectionContextMenu={(event) => openMenu({ kind: 'selection', at: flowPoint(event) })}
-          onPaneContextMenu={(event) => openMenu({ kind: 'pane', at: flowPoint(event) })}
-          onDragOver={onDragOver}
-          onDrop={onDrop}
-          nodeOrigin={[0.5, 0.5]}
-          snapToGrid={!altHeld}
-          snapGrid={[GRID, GRID]}
-          nodesDraggable={!cabling}
-          nodesConnectable={!cabling && !editingText && !drawing}
-          connectOnClick={false}
-          connectionLineType={ConnectionLineType.Straight}
-          connectionRadius={0}
-          elementsSelectable={!cabling}
-          selectionOnDrag={!cabling}
-          selectionMode={SelectionMode.Partial}
-          multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          panOnDrag={cabling || MIDDLE_BUTTON}
-          panOnScroll
-          deleteKeyCode={null}
-          elevateNodesOnSelect={false}
-          zoomOnDoubleClick={false}
-          minZoom={0.2}
-          maxZoom={2.5}
-          onInit={fitOnOpen}
-          colorMode={colorMode}
-          proOptions={{ hideAttribution: true }}
-          className={cn(
-            cabling && 'is-cabling',
-            drawing && 'is-drawing',
-            connecting && 'is-connecting',
-            zoomedOut && 'is-zoomed-out',
-            !portLabels && 'hide-port-labels',
-          )}
-        >
-          <TrafficOverlay />
-          <DrawLayer />
-          <Panel position="top-center">
-            <Toolbar />
-          </Panel>
-          <Panel position="bottom-right" style={{ marginRight: MINIMAP_SIZE.width + 20 }}>
-            <ZoomControls />
-          </Panel>
-          <MiniMap
-            position="bottom-right"
-            ariaLabel="Minimap"
-            pannable
-            zoomable
-            nodeColor={minimapColor}
-            nodeClassName={minimapClass}
-            nodeComponent={MinimapNode}
-            maskStrokeWidth={1.5}
-            offsetScale={12}
-            style={MINIMAP_SIZE}
-          />
-        </ReactFlow>
-      </div>
-    </CanvasContextMenu>
+        <TrafficOverlay />
+        <DrawLayer />
+        <Panel position="top-center">
+          <Toolbar />
+        </Panel>
+        <Panel position="bottom-right" style={{ marginRight: MINIMAP_SIZE.width + 20 }}>
+          <ZoomControls />
+        </Panel>
+        <MiniMap
+          position="bottom-right"
+          ariaLabel="Minimap"
+          pannable
+          zoomable
+          nodeColor={minimapColor}
+          nodeClassName={minimapClass}
+          nodeComponent={MinimapNode}
+          maskStrokeWidth={1.5}
+          offsetScale={12}
+          style={MINIMAP_SIZE}
+        />
+      </ReactFlow>
+    </div>
   );
 }
 

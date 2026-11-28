@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoCanvas } from './lab';
+import { dropDevice, gotoCanvas } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -7,13 +7,6 @@ const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 const link = (page: Page, label: RegExp) => page.getByRole('group', { name: label });
-
-async function dropDevice(page: Page, name: string, x: number, y: number) {
-  await page
-    .getByRole('complementary', { name: 'Device palette' })
-    .getByText(name, { exact: true })
-    .dragTo(canvas(page), { targetPosition: { x, y } });
-}
 
 async function choosePort(page: Page, port: string) {
   await page
@@ -48,10 +41,9 @@ test('devices dragged from the palette land where they are dropped, with unique 
   expect(Math.abs(router.x + router.width / 2 - box.x - 220)).toBeLessThanOrEqual(16);
   expect(Math.abs(router.y + router.height / 2 - box.y - 180)).toBeLessThanOrEqual(16);
 
-  await page
-    .getByRole('complementary', { name: 'Device palette' })
-    .getByText('1941', { exact: true })
-    .click();
+  const strip = page.getByRole('complementary', { name: 'Device palette' });
+  await strip.getByRole('button', { name: 'Routers' }).click();
+  await strip.getByText('1941', { exact: true }).click();
   await expect(device(page, 'Router1')).toBeVisible();
   await expect(page.getByText('Your lab is empty')).toBeHidden();
 });
@@ -179,7 +171,9 @@ test('panning and zooming by wheel, keys and Space-drag move the view without er
   const viewport = page.locator('.react-flow__viewport');
   const transform = () => viewport.evaluate((el) => (el as HTMLElement).style.transform);
   const box = (await canvas(page).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // Clear of both devices, so the Space-drag starts on the pane even after the zoom.
+  const at = { x: box.x + box.width - 160, y: box.y + 140 };
+  await page.mouse.move(at.x, at.y);
 
   let last = await transform();
   const expectMoved = async () => {
@@ -196,7 +190,7 @@ test('panning and zooming by wheel, keys and Space-drag move the view without er
 
   await page.keyboard.down('Space');
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 6 });
+  await page.mouse.move(at.x - 120, at.y + 60, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.up('Space');
   await expectMoved();
