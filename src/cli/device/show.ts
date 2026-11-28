@@ -30,6 +30,7 @@ import {
   type SwitchedInterface,
   type VlanId,
   type VlanRange,
+  type RouterConfig,
 } from '../../model';
 import { encodeType7 } from '../passwords';
 import type { IosDevice } from './context';
@@ -418,6 +419,43 @@ function bannerLines(text: string): string[] {
   return `banner motd ^C${text}^C`.split('\n');
 }
 
+/** CME's blocks, as IOS lists them before the lines: telephony-service, ephone-dns, ephones. */
+function telephonyLines({ telephony, ephoneDns, ephones }: RouterConfig): string[] {
+  const out: string[] = [];
+  if (telephony) {
+    out.push('telephony-service');
+    if (telephony.maxEphones !== undefined) out.push(` max-ephones ${telephony.maxEphones}`);
+    if (telephony.maxDn !== undefined) out.push(` max-dn ${telephony.maxDn}`);
+    if (telephony.sourceAddress) {
+      const { address, port } = telephony.sourceAddress;
+      out.push(` ip source-address ${address} port ${port}`);
+    }
+    if (telephony.autoAssign) {
+      out.push(` auto assign ${telephony.autoAssign.first} to ${telephony.autoAssign.last}`);
+    }
+    out.push('!');
+  }
+  for (const [tag, dn] of byTag(ephoneDns)) {
+    out.push(`ephone-dn ${tag}`, ...(dn.number ? [` number ${dn.number}`] : []), '!');
+  }
+  for (const [tag, ephone] of byTag(ephones)) {
+    out.push(`ephone ${tag}`, ' device-security-mode none');
+    if (ephone.mac) out.push(` mac-address ${ciscoMac(ephone.mac).toUpperCase()}`);
+    if (ephone.type) out.push(` type ${ephone.type}`);
+    if (ephone.buttons.length > 0) {
+      out.push(` button ${ephone.buttons.map(({ button, dn }) => `${button}:${dn}`).join(' ')}`);
+    }
+    out.push('!');
+  }
+  return out;
+}
+
+/** A record of ephones or ephone-dns, in tag order. */
+export const byTag = <T>(records: Readonly<Record<string, T>> | undefined): [number, T][] =>
+  Object.entries(records ?? {})
+    .map(([tag, value]): [number, T] => [Number(tag), value])
+    .sort(([a], [b]) => a - b);
+
 /** The running-config, from the first `!` to `end`. Replaying it on a blank device rebuilds the config. */
 export function runningConfig(device: IosDevice): string[] {
   const { config } = device;
@@ -469,6 +507,7 @@ export function runningConfig(device: IosDevice): string[] {
   const discovery = discoveryGlobalLines(config);
   if (discovery.length > 0) out.push(...discovery, '!');
   if (config.bannerMotd !== undefined) out.push(...bannerLines(config.bannerMotd), '!');
+  if (device.kind === 'router') out.push(...telephonyLines(device.config));
   out.push('line con 0', ...lineBody(device, config.lines.console), '!');
   if (device.kind === 'router')
     out.push('line aux 0', ...lineBody(device, device.config.lines.aux), '!');

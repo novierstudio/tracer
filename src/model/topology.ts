@@ -819,6 +819,57 @@ export const NatConfig = z.object({
 });
 export type NatConfig = z.infer<typeof NatConfig>;
 
+/** The most ephones and directory numbers Packet Tracer's CME takes. */
+export const MAX_EPHONES = 240;
+export const MAX_DNS = 720;
+
+/** The TCP port CME listens on for SCCP phones unless `ip source-address ... port` says otherwise. */
+export const SCCP_PORT = 2000;
+
+/**
+ * `telephony-service`: Cisco Unified CME, the call agent IP phones register with by SCCP. Absent
+ * limits are 0, so no ephone or directory number registers until they are raised.
+ */
+export const TelephonyService = z.object({
+  maxEphones: z.int().min(1).max(MAX_EPHONES).optional(),
+  maxDn: z.int().min(1).max(MAX_DNS).optional(),
+  /** `ip source-address`: the address and port phones register to. CME runs only with one. */
+  sourceAddress: z
+    .object({ address: Ipv4Address, port: z.int().min(2000).max(9999) })
+    .optional(),
+  /** `auto assign first to last`: a phone that registers takes the first free number in range. */
+  autoAssign: z
+    .object({ first: z.int().min(1).max(MAX_DNS), last: z.int().min(1).max(MAX_DNS) })
+    .optional(),
+});
+export type TelephonyService = z.infer<typeof TelephonyService>;
+
+/** A directory number's extension, such as `1001`. */
+export const PhoneNumber = z.string().regex(/^\d{1,16}$/, 'Invalid number');
+
+/** `ephone-dn N`: a directory number, the line a phone's button rings. */
+export const EphoneDn = z.object({ number: PhoneNumber.optional() });
+export type EphoneDn = z.infer<typeof EphoneDn>;
+
+/** `button 1:2`: the phone's line button 1 is directory number 2. */
+export const EphoneButton = z.object({
+  button: z.int().min(1).max(6),
+  dn: z.int().min(1).max(MAX_DNS),
+});
+export type EphoneButton = z.infer<typeof EphoneButton>;
+
+/** `ephone N`: a phone CME knows by its MAC, and the directory numbers on its buttons. */
+export const Ephone = z.object({
+  mac: MacAddress.optional(),
+  /** `type`, such as 7960. */
+  type: z.string().regex(/^\S+$/).optional(),
+  buttons: z.array(EphoneButton),
+});
+export type Ephone = z.infer<typeof Ephone>;
+
+/** Ephone and ephone-dn tags, such as `1` in `ephone 1`, as record keys. */
+const EphoneTag = z.string().regex(/^[1-9]\d*$/);
+
 export const DEFAULT_ROUTER_HOSTNAME = Hostname.parse('Router');
 export const DEFAULT_SWITCH_HOSTNAME = Hostname.parse('Switch');
 
@@ -906,6 +957,11 @@ export const RouterConfig = z.object({
   ipv6UnicastRouting: z.literal(true).optional(),
   /** `ipv6 route`, in the order entered. Absent means none. */
   ipv6StaticRoutes: z.array(Ipv6StaticRoute).optional(),
+  /** Absent until `telephony-service`. */
+  telephony: TelephonyService.optional(),
+  /** `ephone-dn` and `ephone`, by tag. Absent until the first one. */
+  ephoneDns: z.record(EphoneTag, EphoneDn).optional(),
+  ephones: z.record(EphoneTag, Ephone).optional(),
 });
 export type RouterConfig = z.infer<typeof RouterConfig>;
 

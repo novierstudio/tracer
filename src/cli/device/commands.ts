@@ -79,6 +79,7 @@ import {
 import { aclCommands } from './acl';
 import { execCommands } from './exec';
 import { dhcpCommands } from './dhcp';
+import { telephonyConfigCommands } from './telephony';
 import { ipv6Commands } from './ipv6';
 import { eigrpCommands } from './eigrp';
 import { natCommands } from './nat';
@@ -868,6 +869,7 @@ export const routerCommands = [
   ...aclCommands,
   ...natCommands,
   ...ipv6Commands,
+  ...telephonyConfigCommands,
 ];
 
 /** `ip helper-address`: relay the DHCP broadcasts heard on an interface to a server elsewhere. */
