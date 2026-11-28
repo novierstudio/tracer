@@ -197,6 +197,9 @@ const KIND_LABEL: Record<DeviceKind, string> = {
   wlc: 'Wireless LAN controller',
   cellTower: 'Cell tower',
   centralOffice: 'Central office server',
+  ipPhone: 'IP phone',
+  analogPhone: 'Analog phone',
+  sniffer: 'Sniffer',
 };
 
 // The interface name prefix of each PORT/TYPE.
@@ -478,6 +481,17 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       break;
     case 'centralOffice':
       device = { ...fields, kind, config: { ...DEFAULT_CENTRAL_OFFICE, hostname } };
+      break;
+    case 'ipPhone':
+      device = {
+        ...fields,
+        kind,
+        config: { hostname, ipv4: { mode: 'dhcp' }, powerAdapter: true },
+      };
+      break;
+    case 'analogPhone':
+    case 'sniffer':
+      device = { ...fields, kind, config: { hostname } };
       break;
     default: {
       const exhaustive: never = kind;

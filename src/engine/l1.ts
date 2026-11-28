@@ -16,6 +16,9 @@ function adminUp(device: Device, port: PortId): boolean {
     case 'wlc':
     case 'cellTower':
     case 'centralOffice':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return true;
     default: {
       const exhaustive: never = device;

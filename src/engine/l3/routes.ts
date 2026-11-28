@@ -105,7 +105,8 @@ function configuredRoutes(
     case 'wirelessRouter':
     case 'centralOffice':
     case 'lightweightAp':
-    case 'wlc': {
+    case 'wlc':
+    case 'ipPhone': {
       const gateway = host && gatewayOf(host);
       return gateway
         ? [{ prefix: DEFAULT_ROUTE, nextHop: { kind: 'address', address: gateway } }]
@@ -121,6 +122,8 @@ function configuredRoutes(
     case 'hub':
     case 'accessPoint':
     case 'cellTower':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;

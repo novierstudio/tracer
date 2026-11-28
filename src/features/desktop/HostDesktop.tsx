@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
+import { findDeviceModel, type HostApp } from '@/devices/catalog';
 import { addressOf, gatewayOf } from '@/engine/l3/hostAddress';
 import { HostAddressForm } from '@/features/inspector/HostAddressForm';
 import { HostIpv6Form } from '@/features/inspector/HostIpv6Form';
@@ -33,7 +34,7 @@ import { TextEditor } from './TextEditor';
 import { WebBrowser } from './WebBrowser';
 import { WirelessApp } from './WirelessApp';
 
-type App = 'ip' | 'prompt' | 'terminal' | 'browser' | 'wireless' | 'editor' | 'email';
+type App = HostApp;
 
 const APPS: Record<App, { title: string; blurb: string; icon: LucideIcon; tile: string }> = {
   ip: {
@@ -80,8 +81,9 @@ const APPS: Record<App, { title: string; blurb: string; icon: LucideIcon; tile: 
   },
 };
 
-/** A server has no RS232 port, so no Terminal. */
-const appsOf = (device: HostDevice) =>
+/** The model's own apps, as a printer has only IP Configuration. A server has no RS232 port, so no Terminal. */
+const appsOf = (device: HostDevice): readonly App[] =>
+  findDeviceModel(device.model)?.apps ??
   (Object.keys(APPS) as App[]).filter((id) => id !== 'terminal' || device.kind === 'pc');
 
 // The app each host had open, so stepping between devices comes back to it.

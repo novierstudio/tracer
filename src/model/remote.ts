@@ -30,6 +30,9 @@ const CONSOLE_PORTS: Readonly<Record<DeviceKind, ConsolePort | undefined>> = {
   wlc: { kind: 'console', id: 'Console' as PortId },
   cellTower: undefined,
   centralOffice: undefined,
+  ipPhone: undefined,
+  analogPhone: undefined,
+  sniffer: undefined,
 };
 
 /** Every router and switch has a Console port, and every PC an RS-232 port. Other devices have neither. */

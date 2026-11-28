@@ -27,6 +27,9 @@ export const INITIAL_TTL: Record<DeviceKind, number> = {
   hub: 0,
   accessPoint: 0,
   cellTower: 0,
+  ipPhone: 64,
+  analogPhone: 0,
+  sniffer: 0,
 };
 
 /** Hands a packet to the next hop. A LAN resolves the neighbour's MAC first. */

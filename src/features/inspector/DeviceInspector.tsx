@@ -174,6 +174,35 @@ function DeviceHeader({ device }: { device: Device }) {
   );
 }
 
+/** A phone runs from its power adapter, as Packet Tracer's Physical tab plugs it in, or from PoE. */
+function PowerAdapterSwitch({ device }: { device: Extract<Device, { kind: 'ipPhone' }> }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="flex items-center justify-between gap-3 text-xs text-fg-1">
+        Power adapter plugged in
+        <Switch.Root
+          id={id}
+          checked={device.config.powerAdapter}
+          onCheckedChange={(powerAdapter) =>
+            editorStore.getState().updateConfig({
+              device: device.id,
+              kind: 'ipPhone',
+              config: { ...device.config, powerAdapter },
+            })
+          }
+          className="relative inline-flex h-4 w-7 shrink-0 cursor-default items-center rounded-full bg-surface-3 transition-colors duration-150 data-[state=checked]:bg-ok/80"
+        >
+          <Switch.Thumb className="block size-3 translate-x-0.5 rounded-full bg-surface-1 shadow-xs transition-transform duration-150 data-[state=checked]:translate-x-3.5" />
+        </Switch.Root>
+      </label>
+      <p className="text-2xs text-fg-3">
+        Without it, the phone runs only from a Power over Ethernet switch port.
+      </p>
+    </div>
+  );
+}
+
 function PowerSwitch({ device }: { device: Device }) {
   return (
     <label className="inline-flex shrink-0 items-center gap-1.5">
@@ -334,6 +363,38 @@ function ConfigTab({ device, rows }: { device: Device; rows: PortRow[] }) {
     device.kind === 'centralOffice'
   ) {
     return <WirelessConfigTab key={device.id} device={device} />;
+  }
+  if (device.kind === 'ipPhone') {
+    return (
+      <>
+        <Section title="Power">
+          <PowerAdapterSwitch device={device} />
+        </Section>
+        <Section title="IP configuration">
+          <HostAddressForm key={device.id} device={device} />
+        </Section>
+      </>
+    );
+  }
+  if (device.kind === 'analogPhone') {
+    return (
+      <Section title="Analog phone">
+        <p className="text-xs text-fg-2">
+          An analog phone has nothing to configure. Connect its Phone port to a VoIP adapter with a
+          phone cable, and the adapter registers it with the call agent.
+        </p>
+      </Section>
+    );
+  }
+  if (device.kind === 'sniffer') {
+    return (
+      <Section title="Sniffer">
+        <p className="text-xs text-fg-2">
+          A sniffer has nothing to configure. Put it in the middle of a link: it passes every frame
+          between its two ports, and its GUI lists each one it saw.
+        </p>
+      </Section>
+    );
   }
   if (device.kind === 'wlc') return <WlcConfigTab key={device.id} device={device} />;
   if (device.kind === 'lightweightAp') return <LapStatusTab device={device} />;

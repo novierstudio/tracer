@@ -78,6 +78,9 @@ const KIND_NAME: Record<DeviceKind, string> = {
   wlc: 'wireless LAN controller',
   cellTower: 'cell tower',
   centralOffice: 'central office server',
+  ipPhone: 'IP phone',
+  analogPhone: 'analog phone',
+  sniffer: 'sniffer',
 };
 
 const CABLE_NAME: Record<Cable, string> = {
@@ -87,6 +90,7 @@ const CABLE_NAME: Record<Cable, string> = {
   coaxial: 'coaxial',
   serial: 'serial',
   console: 'console',
+  phone: 'phone',
 };
 
 const FIELD_NAME = { ipv4: 'IPv4 address', gateway: 'gateway', dns: 'DNS server' } as const;

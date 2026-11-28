@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import { findDeviceModel, KIND_ICONS, type DeviceIconName } from '@/devices/catalog';
 import {
   cableWorks,
@@ -52,6 +53,9 @@ export const KIND_LABELS: Record<DeviceKind, { one: string; many: string }> = {
   wlc: { one: 'Wireless LAN controller', many: 'Wireless LAN controllers' },
   cellTower: { one: 'Cell tower', many: 'Cell towers' },
   centralOffice: { one: 'Central office server', many: 'Central office servers' },
+  ipPhone: { one: 'IP phone', many: 'IP phones' },
+  analogPhone: { one: 'Analog phone', many: 'Analog phones' },
+  sniffer: { one: 'Sniffer', many: 'Sniffers' },
 };
 
 /** Catalog name and icon, falling back to the kind for models the catalog does not know. */
@@ -65,6 +69,7 @@ export const PORT_KIND_NAMES: Record<PortKind, string> = {
   gigabitEthernet: 'GigabitEthernet',
   serial: 'Serial',
   wireless: 'Wireless',
+  phone: 'Phone',
 };
 
 const PORT_ABBREVIATIONS: Record<PortKind, string> = {
@@ -72,6 +77,7 @@ const PORT_ABBREVIATIONS: Record<PortKind, string> = {
   gigabitEthernet: 'Gi',
   serial: 'Se',
   wireless: 'Wl',
+  phone: 'Phone',
 };
 
 /** `GigabitEthernet0/1` → `Gi0/1`, as IOS abbreviates in `show` output. */
@@ -133,7 +139,7 @@ export function linkState(topology: Topology, link: Link): Exclude<PortState, 'f
 
 /** The host's single address belongs to its first Ethernet port. */
 function hostAddressPort(device: Device): PortId | undefined {
-  return device.ports.find((port) => port.kind !== 'serial')?.id;
+  return device.ports.find((port) => hasMac(port))?.id;
 }
 
 export function portRows(topology: Topology, device: Device): PortRow[] {
@@ -143,7 +149,7 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
     const base = {
       id: port.id,
       kind: port.kind,
-      mac: port.kind === 'serial' ? undefined : port.mac,
+      mac: !hasMac(port) ? undefined : port.mac,
       peer,
       admin: adminState(device, port.id),
       state: peer ? linkState(topology, peer.link) : 'free',
@@ -161,7 +167,8 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
         return { ...base, layer: 'switched', vlan };
       }
       case 'pc':
-      case 'server': {
+      case 'server':
+      case 'ipPhone': {
         const { ipv4 } = device.config;
         const address = ipv4.mode === 'static' && port.id === hostPort ? ipv4.address : undefined;
         return { ...base, layer: 'host', ipv4: address };
@@ -186,6 +193,10 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
         return { ...base, layer: 'plain', label: 'Management' };
       case 'cellTower':
         return { ...base, layer: 'plain', label: port.kind === 'wireless' ? '3G/4G' : 'Coaxial' };
+      case 'analogPhone':
+        return { ...base, layer: 'plain', label: 'Phone line' };
+      case 'sniffer':
+        return { ...base, layer: 'plain', label: 'Captures' };
       default: {
         const exhaustive: never = device;
         return exhaustive;
@@ -201,6 +212,7 @@ export const CABLE_LABELS: Record<Link['cable'], string> = {
   coaxial: 'Coaxial',
   serial: 'Serial DCE/DTE',
   console: 'Console',
+  phone: 'Phone',
 };
 
 /** "2 routers, 1 PC, 3 links and 1 annotation", in kind order. */

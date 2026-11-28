@@ -2,6 +2,7 @@ import { PortId, type DeviceKind, type DeviceSpec, type PortKind, type PortSpec 
 import { HUB_MODELS, ROUTER_MODELS, SWITCH_MODELS } from './models/routers-switches';
 import { modelPorts, subslots, type ModuleMap, type Slot } from './modules';
 import { WIRELESS_IOT_MODELS } from './models/wireless-iot';
+import { END_DEVICE_MODELS } from './models/end-devices';
 import { fiber, numbered, ports, radio, single } from './ports';
 
 export { WIRELESS_NIC } from './ports';
@@ -69,7 +70,15 @@ export type DeviceIconName =
   | 'iot-siren'
   | 'iot-thermostat'
   | 'iot-webcam'
-  | 'iot-thing';
+  | 'iot-thing'
+  | 'printer'
+  | 'tablet'
+  | 'smartphone'
+  | 'tv'
+  | 'ip-phone'
+  | 'voip-adapter'
+  | 'analog-phone'
+  | 'sniffer';
 
 /** The icon for a device whose model the catalog does not know, by its kind. */
 export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
@@ -84,7 +93,13 @@ export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
   wlc: 'wlc',
   cellTower: 'cell-tower',
   centralOffice: 'central-office',
+  ipPhone: 'ip-phone',
+  analogPhone: 'analog-phone',
+  sniffer: 'sniffer',
 };
+
+/** The apps a host's desktop can show, as Packet Tracer's Desktop tab lists them. */
+export type HostApp = 'ip' | 'prompt' | 'terminal' | 'browser' | 'wireless' | 'editor' | 'email';
 
 export type DeviceModel = {
   readonly id: string;
@@ -105,6 +120,8 @@ export type DeviceModel = {
   readonly wifi?: { readonly band: string; readonly standards: readonly string[] };
   /** The model's factory settings, where they differ from its kind's, as a new device takes them. */
   readonly config?: DeviceSpec['config'];
+  /** A host's desktop apps, in order. Absent means a PC's or a server's full set. */
+  readonly apps?: readonly HostApp[];
 };
 
 export const DEVICE_MODELS = [
@@ -236,6 +253,7 @@ export const DEVICE_MODELS = [
     ports: single('gigabitEthernet'),
   },
   ...WIRELESS_IOT_MODELS,
+  ...END_DEVICE_MODELS,
 ] as const satisfies readonly DeviceModel[];
 
 export type DeviceModelId = (typeof DEVICE_MODELS)[number]['id'];
@@ -266,6 +284,7 @@ const PORT_ABBREVIATION: Record<PortKind, string> = {
   gigabitEthernet: 'Gi',
   serial: 'Serial',
   wireless: 'Wireless',
+  phone: 'Phone',
 };
 
 /** "2× Gi, 2× Serial", in the order the kinds first appear. Fiber, coaxial and 3G/4G ports say so. */

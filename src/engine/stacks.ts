@@ -35,4 +35,7 @@ export const STACKS: Stacks = {
   lightweightAp: [bridgeModule, ipModule],
   wlc: [ipModule],
   cellTower: [bridgeModule],
+  ipPhone: [ipModule],
+  analogPhone: [],
+  sniffer: [],
 };

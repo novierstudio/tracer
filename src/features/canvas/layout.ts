@@ -15,8 +15,11 @@ const TIER: Record<DeviceKind, number> = {
   accessPoint: 1,
   lightweightAp: 1,
   cellTower: 1,
+  sniffer: 1,
   pc: 2,
   server: 2,
+  ipPhone: 2,
+  analogPhone: 3,
 };
 
 // Room for the hostname and address under each tile, so labels never collide.

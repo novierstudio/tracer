@@ -26,9 +26,14 @@ type Network = {
   radio: WirelessProfile & { readonly channel?: number };
 };
 
-/** The card a host goes back to: its model's Ethernet port, or FastEthernet0. */
-function wiredCard(device: HostDevice): PortSpec {
-  const port = findDeviceModel(device.model)?.ports.find((spec) => spec.kind !== 'wireless');
+/**
+ * The card a host goes back to: its model's Ethernet port, or FastEthernet0. Undefined for a
+ * model built wireless, as a tablet or a smartphone is.
+ */
+function wiredCard(device: HostDevice): PortSpec | undefined {
+  const model = findDeviceModel(device.model);
+  if (model && model.ports.every((spec) => spec.kind === 'wireless')) return undefined;
+  const port = model?.ports.find((spec) => spec.kind !== 'wireless');
   return port ?? { kind: 'fastEthernet', id: PortId.parse('FastEthernet0') };
 }
 
@@ -80,6 +85,7 @@ export function WirelessApp({ device }: { device: HostDevice }) {
   );
   const ap = association && devices[association.b.device];
   const profile = device.config.wireless;
+  const wired = wiredCard(device);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
       <section aria-label="Link information" className="flex flex-col gap-1 text-xs">
@@ -117,11 +123,13 @@ export function WirelessApp({ device }: { device: HostDevice }) {
         <h4 className="text-2xs font-medium text-fg-3">Networks in range</h4>
         <NetworkList device={device} networks={networksOf(devices, broadcasts)} />
       </section>
-      <div className="border-t border-line pt-3">
-        <Button size="sm" variant="ghost" onClick={() => swap(wiredCard(device))}>
-          Swap back to a wired card
-        </Button>
-      </div>
+      {wired && (
+        <div className="border-t border-line pt-3">
+          <Button size="sm" variant="ghost" onClick={() => swap(wired)}>
+            Swap back to a wired card
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
