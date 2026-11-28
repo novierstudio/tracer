@@ -1,5 +1,5 @@
-import { openConsole } from '@/cli';
-import { deviceStack, type VtyRegistry } from '@/features/terminal/remote';
+import { consoleLine } from '@/features/terminal/console';
+import type { VtyRegistry } from '@/features/terminal/remote';
 import type { EngineLink } from '@/features/terminal/session';
 import { createTty, type Tty } from '@/features/terminal/tty';
 import { consolePeer, type DeviceId } from '@/model';
@@ -45,9 +45,8 @@ export function createConsoleCables(
       const held = sessions.get(pc);
       if (held?.device === device.id) return { kind: 'open', ...held };
       // A new cable, or a new far end: a fresh console, as plugging in starts one.
-      const { session, greeting } = openConsole(device);
-      const stack = deviceStack({ store, engine, vty }, { id: device.id, session });
-      const opened = { device: device.id, tty: createTty(stack.session, greeting) };
+      const line = consoleLine({ store, engine, vty }, device.id);
+      const opened = { device: device.id, tty: createTty(line.session, line.greeting) };
       sessions.set(pc, opened);
       return { kind: 'open', ...opened };
     },

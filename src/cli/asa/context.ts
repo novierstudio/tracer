@@ -19,5 +19,5 @@ export interface AsaContext {
   stream(stream: EngineStream): void;
 }
 
-/** How an ASA marks a line it could not parse. */
+/** How an ASA marks a line it could not parse. Refused with it, a caret marks the first argument. */
 export const ASA_INVALID = "ERROR: % Invalid input detected at '^' marker.";

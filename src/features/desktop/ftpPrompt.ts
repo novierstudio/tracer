@@ -211,8 +211,8 @@ export function ftpPrompt({ server, session, files, save }: FtpPromptContext): F
     get prompt() {
       return PROMPTS[step];
     },
-    get masked() {
-      return step === 'password';
+    get input() {
+      return step === 'password' ? 'password' : 'command';
     },
     run(line) {
       if (step === 'closed') return [];

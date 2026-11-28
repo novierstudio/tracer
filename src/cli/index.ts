@@ -9,7 +9,9 @@ export type {
 } from './device/context';
 export {
   applyLines,
+  bootMessages,
   createDeviceSession,
+  logoutMessages,
   openConsole,
   openVty,
   toConfigUpdate,

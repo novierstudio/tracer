@@ -97,7 +97,10 @@ export interface DeviceContext {
   stream(stream: EngineStream): void;
   /** Asks the terminal to open a Telnet or SSH session from this device. */
   connect(request: RemoteRequest): void;
-  /** Ends this session, as `exit` on a vty line does: the far end closes the connection. */
+  /**
+   * Ends this session, as `exit` in EXEC does: the far end of a vty line closes the connection,
+   * and a console waits for Return to start the next.
+   */
   disconnect(): void;
 }
 
@@ -110,4 +113,5 @@ export interface SwitchContext extends DeviceContext {
   query<K extends EngineQueryKind>(kind: K, render: Render<K, SwitchDevice>): readonly string[];
 }
 
+/** Refused with this, a command prints a caret under its first argument above the message. */
 export const INVALID_INPUT = "% Invalid input detected at '^' marker.";

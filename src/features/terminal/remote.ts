@@ -233,8 +233,11 @@ export function createRemoteStack(
     get prompt() {
       return top()?.prompt ?? '';
     },
-    get masked() {
-      return top()?.masked ?? false;
+    get input() {
+      return top()?.input ?? 'command';
+    },
+    get history() {
+      return top()?.history;
     },
     run(line) {
       send(line);

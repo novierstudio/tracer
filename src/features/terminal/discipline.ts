@@ -187,6 +187,20 @@ export function interject(session: TerminalSession, state: LineState, output: re
   return leave(session, state) + lines(output) + draw(session, state);
 }
 
+/**
+ * Abandons the line being typed and any `--More--` page, prints `output` on a fresh row, then the
+ * prompt, as a device that powers off or on does.
+ */
+export function restart(
+  session: TerminalSession,
+  state: LineState,
+  output: readonly string[],
+): Step {
+  const next = { ...state, line: '', cursor: 0, recall: undefined, more: undefined };
+  const fresh = state.more ? `\r${CSI}K` : leave(session, state);
+  return { state: next, out: fresh + lines(output) + draw(session, next) };
+}
+
 /** Prints output a page at a time, then the prompt and whatever line is left in `state`. */
 function show(session: TerminalSession, state: LineState, output: readonly string[]): Step {
   const page = Math.max(1, state.rows - 1);
@@ -241,7 +255,7 @@ function insert(session: TerminalSession, state: LineState, text: string): Step 
 }
 
 function recall(session: TerminalSession, state: LineState, delta: -1 | 1): Step {
-  const { history } = state;
+  const history = session.history ?? state.history;
   const index = (state.recall?.index ?? history.length) + delta;
   if (index < 0 || (index > history.length - 1 && !state.recall)) return { state, out: BELL };
   const draft = state.recall?.draft ?? state.line;
@@ -303,9 +317,15 @@ export function reduce(state: LineState, input: Input, session: TerminalSession)
   if (input.kind === 'resize') {
     return { state: { ...state, cols: input.cols, rows: input.rows }, out: '' };
   }
+  if (session.input === 'none') return { state, out: '' };
   if (input.kind === 'output') return show(session, state, input.lines);
   if (state.more) return page(session, state, input);
-  if (session.masked) return secret(session, state, input);
+  if (session.input === 'return') {
+    // Nothing echoes until Return starts the session.
+    if (input.kind !== 'enter') return { state, out: '' };
+    return respond(session, state, '\r\n', session.run(''));
+  }
+  if (session.input === 'password') return secret(session, state, input);
   const { line, cursor } = state;
   switch (input.kind) {
     case 'text':
@@ -360,7 +380,8 @@ export function reduce(state: LineState, input: Input, session: TerminalSession)
       return submit(session, ran, '', () => session.run(line));
     }
     case 'interrupt':
-      return submit(session, state, '^C', () => []);
+      // IOS abandons the line, and in config mode returns to privileged EXEC as Ctrl+Z does.
+      return submit(session, state, '^C', () => session.end());
     case 'end-config':
       return submit(session, state, '^Z', () => session.end());
   }

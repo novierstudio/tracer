@@ -23,12 +23,14 @@ export interface HostTty extends Tty {
 /**
  * The Command Prompt's terminal. Lines go through the IOS line discipline for editing and
  * history; a submitted line runs as a job whose output streams in, with the prompt hidden until
- * it ends. While a job runs, only Ctrl+C does anything.
+ * it ends. While a job runs, Ctrl+C stops it and other keys wait for the prompt.
  */
 export function createHostTty(shell: HostShell): HostTty {
   let line: LineState = initialState(80, 24);
   let transcript = GREETING.map((text) => `${text}\r\n`).join('') + PROMPT;
   let job: AbortController | undefined;
+  /** Keys typed or pasted while a job runs. They run at the next prompt, as cmd's typeahead does. */
+  let typeahead: Key[] = [];
   /** A Telnet, SSH or FTP session the running job handed the keyboard to. */
   let attached: { tty: Tty; interruptible: boolean } | undefined;
   const views = new Set<(out: string) => void>();
@@ -78,6 +80,9 @@ export function createHostTty(shell: HostShell): HostTty {
         if (job !== controller) return;
         job = undefined;
         write(PROMPT);
+        const keys = typeahead;
+        typeahead = [];
+        for (const key of keys) press(key);
       });
   };
 
@@ -86,7 +91,7 @@ export function createHostTty(shell: HostShell): HostTty {
     get prompt() {
       return job ? '' : PROMPT;
     },
-    masked: false,
+    input: 'command',
     run(text) {
       start(text);
       return [];
@@ -98,7 +103,12 @@ export function createHostTty(shell: HostShell): HostTty {
 
   const press = (key: Key) => {
     if (job) {
-      if (key.kind === 'interrupt') job.abort();
+      // Ctrl+C stops the job and drops what was typed ahead of it.
+      if (key.kind !== 'interrupt') typeahead.push(key);
+      else {
+        typeahead = [];
+        job.abort();
+      }
       return;
     }
     // `?` is just a character in cmd; the discipline treats it as IOS help.

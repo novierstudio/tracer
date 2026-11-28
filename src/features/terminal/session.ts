@@ -26,16 +26,24 @@ export type Reply = readonly string[] | Promise<readonly string[]> | OutputStrea
 
 export const isStream = (reply: Reply): reply is OutputStream => 'start' in reply;
 
+/**
+ * What a terminal line reads: a command line to edit, a password it must not echo or keep, only
+ * Return, as a console waiting for someone to start a session, or nothing, as a device that is off.
+ */
+export type LineInput = 'command' | 'password' | 'return' | 'none';
+
 /** One CLI connection: lines in, output lines and a prompt out. It owns the mode. */
 export interface TerminalSession {
   readonly prompt: string;
-  /** The line being typed is a password: the terminal must not echo it or keep it. */
-  readonly masked: boolean;
+  readonly input: LineInput;
+  /** The lines Up and Down recall, when the session keeps its own, as IOS keeps one per mode. */
+  readonly history?: readonly string[];
+  /** Runs a line. Waiting for Return, it gets an empty one when Return is pressed. */
   run(line: string): Reply;
   /** `?` help for the text before the cursor. */
   help(line: string): readonly string[];
   complete(line: string): CompleteResult;
-  /** Ctrl+Z: leave config mode for privileged EXEC. */
+  /** Ctrl+Z or Ctrl+C: leave config mode for privileged EXEC. */
   end(): Reply;
 }
 
@@ -115,7 +123,7 @@ export function engineSource(sim: SimLink, device: DeviceId, remote?: RemoteHook
 }
 
 /** The router, switch or ASA as the store has it now. It can vanish between a change and a view. */
-function cliDevice(store: EditorStore, id: DeviceId): CliDevice | undefined {
+export function cliDevice(store: EditorStore, id: DeviceId): CliDevice | undefined {
   const current = store.getState().topology.devices[id];
   return current?.kind === 'router' || current?.kind === 'switch' || current?.kind === 'firewall'
     ? current
@@ -213,8 +221,11 @@ export function deviceTerminal(
       const current = device();
       return current ? session.prompt(current) : '';
     },
-    get masked() {
-      return session.readingPassword;
+    get input() {
+      return session.readingPassword ? 'password' : 'command';
+    },
+    get history() {
+      return session.history;
     },
     run,
     help(line) {
