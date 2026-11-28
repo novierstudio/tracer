@@ -1,10 +1,12 @@
 import { PortId, type PortKind, type PortSpec } from '@/model';
 import type { DeviceModel } from '../catalog';
+import { radio, single, WIRELESS_NIC } from '../ports';
 
+/** A port Packet Tracer names without a slot number, such as an IP phone's `Switch`. */
 const port = (kind: PortKind, name: string): PortSpec => ({ kind, id: PortId.parse(name) });
 
-const ETHERNET = port('fastEthernet', 'FastEthernet0');
-const RADIO = port('wireless', 'Wireless0');
+const ETHERNET = single('fastEthernet');
+const RADIO = WIRELESS_NIC;
 
 /** What a tablet and a smartphone run, as Packet Tracer's Desktop gives them. */
 const HANDHELD_APPS = ['ip', 'wireless', 'browser', 'prompt', 'email'] as const;
@@ -21,7 +23,7 @@ export const END_DEVICE_MODELS = [
     kind: 'pc',
     hostnamePrefix: 'Printer',
     icon: 'printer',
-    ports: [ETHERNET],
+    ports: ETHERNET,
     apps: ['ip'],
   },
   {
@@ -42,7 +44,7 @@ export const END_DEVICE_MODELS = [
     hostnamePrefix: 'Smartphone',
     icon: 'smartphone',
     // Its 3G/4G radio joins a cell tower; Wi-Fi carries its address.
-    ports: [RADIO, port('wireless', 'Cell1')],
+    ports: [RADIO, radio('Cell1')],
     apps: HANDHELD_APPS,
   },
   {
@@ -52,7 +54,7 @@ export const END_DEVICE_MODELS = [
     kind: 'pc',
     hostnamePrefix: 'TV',
     icon: 'tv',
-    ports: [ETHERNET],
+    ports: ETHERNET,
     apps: ['ip', 'browser'],
   },
   {
@@ -62,7 +64,7 @@ export const END_DEVICE_MODELS = [
     kind: 'pc',
     hostnamePrefix: 'WiredEndDevice',
     icon: 'pc',
-    ports: [ETHERNET],
+    ports: ETHERNET,
     apps: ['ip', 'prompt', 'browser'],
   },
   {
