@@ -1,5 +1,6 @@
 import {
   ChevronLeftIcon,
+  FileTextIcon,
   GlobeIcon,
   NetworkIcon,
   MonitorCogIcon,
@@ -25,9 +26,10 @@ import { addressPort, configAddressing, type HostDevice } from './format';
 import { HostPrompt } from './HostPrompt';
 import { hostBackend } from './registry';
 import { TerminalApp } from './TerminalApp';
+import { TextEditor } from './TextEditor';
 import { WebBrowser } from './WebBrowser';
 
-type App = 'ip' | 'prompt' | 'terminal' | 'browser';
+type App = 'ip' | 'prompt' | 'terminal' | 'browser' | 'editor';
 
 const APPS: Record<App, { title: string; blurb: string; icon: LucideIcon; tile: string }> = {
   ip: {
@@ -53,6 +55,12 @@ const APPS: Record<App, { title: string; blurb: string; icon: LucideIcon; tile: 
     blurb: 'Open pages from HTTP servers',
     icon: GlobeIcon,
     tile: 'bg-proto-icmp text-surface-1',
+  },
+  editor: {
+    title: 'Text Editor',
+    blurb: 'Write and edit files on this disk',
+    icon: FileTextIcon,
+    tile: 'bg-proto-arp text-surface-1',
   },
 };
 
@@ -117,6 +125,8 @@ function Desktop({ device, focusPrompt }: Props) {
           <h4 className="border-t border-line pt-3 text-2xs font-medium text-fg-3">IPv6</h4>
           <HostIpv6Form device={device} ipv6Status={hostBackend.ipv6Status} />
         </div>
+      ) : app === 'editor' ? (
+        <TextEditor device={device} />
       ) : app === 'browser' ? (
         <WebBrowser device={device.id} backend={hostBackend} />
       ) : app === 'terminal' ? (
