@@ -19,7 +19,8 @@ import { HostAddressForm } from './HostAddressForm';
 import { HostIpv6Form } from './HostIpv6Form';
 import { HostnameField } from './HostnameField';
 import { InterfacesTab } from './InterfacesTab';
-import { PhysicalTab } from './PhysicalTab';
+import { PhoneGui } from './PhoneGui';
+import { PhysicalTab, PowerAdapterSection } from './PhysicalTab';
 import { ServicesTab } from './ServicesTab';
 import { IotThingTab } from './IotThingTab';
 import { SnifferGui } from './SnifferGui';
@@ -57,7 +58,8 @@ type Props = {
 
 /**
  * What the last tab holds: routers and switches get an IOS CLI, end hosts a desktop, as in the
- * UI/UX doc, and a sniffer its GUI. A hub has none, and an IoT thing is a host with no desktop.
+ * UI/UX doc, and a sniffer or a phone its GUI. A hub has none, and an IoT thing is a host with no
+ * desktop.
  */
 const CONSOLE_LABELS = { cli: 'CLI', desktop: 'Desktop', gui: 'GUI' } as const;
 
@@ -71,6 +73,8 @@ function consoleView(device: Device): keyof typeof CONSOLE_LABELS | undefined {
     case 'server':
       return 'desktop';
     case 'sniffer':
+    case 'ipPhone':
+    case 'analogPhone':
       return 'gui';
     default:
       return undefined;
@@ -82,12 +86,14 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
   const view = consoleView(device);
   const model = findDeviceModel(device.model);
   const modular = model?.slots !== undefined;
-  // Only a server has services, a hub has no console and only a modular device has a Physical
-  // tab; a tab kept from another device falls back to Config.
+  // A phone's Physical tab plugs in its power adapter.
+  const physical = modular || device.kind === 'ipPhone';
+  // Only a server has services, a hub has no console and only a modular device or a phone has a
+  // Physical tab; a tab kept from another device falls back to Config.
   const shown =
     (tab === 'services' && device.kind !== 'server') ||
     (tab === 'console' && !view) ||
-    (tab === 'physical' && !modular)
+    (tab === 'physical' && !physical)
       ? 'config'
       : tab;
   return (
@@ -100,7 +106,7 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
       <TabsList aria-label="Device views" className="shrink-0 border-b border-line px-2 pb-2">
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="interfaces">Interfaces</TabsTrigger>
-        {modular && <TabsTrigger value="physical">Physical</TabsTrigger>}
+        {physical && <TabsTrigger value="physical">Physical</TabsTrigger>}
         <TabsTrigger value="config">Config</TabsTrigger>
         {device.kind === 'server' && <TabsTrigger value="services">Services</TabsTrigger>}
         {view && <TabsTrigger value="console">{CONSOLE_LABELS[view]}</TabsTrigger>}
@@ -112,9 +118,10 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
         <TabsContent value="interfaces" className="pb-3">
           <InterfacesTab device={device} topology={topology} />
         </TabsContent>
-        {model?.slots && (
+        {physical && (
           <TabsContent value="physical">
-            <PhysicalTab device={device} model={model} />
+            {device.kind === 'ipPhone' && <PowerAdapterSection device={device} />}
+            {model?.slots && <PhysicalTab device={device} model={model} />}
           </TabsContent>
         )}
         <TabsContent value="config">
@@ -125,7 +132,14 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
             <ServicesTab key={device.id} device={device} />
           </TabsContent>
         )}
-        {view && <ConsoleContent device={device} view={view} focusConsole={focusConsole} />}
+        {view && (
+          <ConsoleContent
+            device={device}
+            topology={topology}
+            view={view}
+            focusConsole={focusConsole}
+          />
+        )}
       </div>
     </Tabs>
   );
@@ -133,13 +147,22 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
 
 function ConsoleContent({
   device,
+  topology,
   view,
   focusConsole,
 }: {
   device: Device;
+  topology: Topology;
   view: keyof typeof CONSOLE_LABELS;
   focusConsole: boolean;
 }) {
+  if (device.kind === 'ipPhone' || device.kind === 'analogPhone') {
+    return (
+      <TabsContent value="console">
+        <PhoneGui device={device} topology={topology} />
+      </TabsContent>
+    );
+  }
   if (device.kind === 'sniffer') {
     return (
       <TabsContent value="console">
@@ -205,35 +228,6 @@ function DeviceHeader({ device }: { device: Device }) {
         </p>
       )}
     </header>
-  );
-}
-
-/** A phone runs from its power adapter, as Packet Tracer's Physical tab plugs it in, or from PoE. */
-function PowerAdapterSwitch({ device }: { device: Extract<Device, { kind: 'ipPhone' }> }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="flex items-center justify-between gap-3 text-xs text-fg-1">
-        Power adapter plugged in
-        <Switch.Root
-          id={id}
-          checked={device.config.powerAdapter}
-          onCheckedChange={(powerAdapter) =>
-            editorStore.getState().updateConfig({
-              device: device.id,
-              kind: 'ipPhone',
-              config: { ...device.config, powerAdapter },
-            })
-          }
-          className="relative inline-flex h-4 w-7 shrink-0 cursor-default items-center rounded-full bg-surface-3 transition-colors duration-150 data-[state=checked]:bg-ok/80"
-        >
-          <Switch.Thumb className="block size-3 translate-x-0.5 rounded-full bg-surface-1 shadow-xs transition-transform duration-150 data-[state=checked]:translate-x-3.5" />
-        </Switch.Root>
-      </label>
-      <p className="text-2xs text-fg-3">
-        Without it, the phone runs only from a Power over Ethernet switch port.
-      </p>
-    </div>
   );
 }
 
@@ -401,9 +395,6 @@ function ConfigTab({ device, rows }: { device: Device; rows: PortRow[] }) {
   if (device.kind === 'ipPhone') {
     return (
       <>
-        <Section title="Power">
-          <PowerAdapterSwitch device={device} />
-        </Section>
         <Section title="IP configuration">
           <HostAddressForm key={device.id} device={device} />
         </Section>

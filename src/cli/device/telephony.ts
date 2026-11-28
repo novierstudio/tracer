@@ -95,11 +95,7 @@ function sourceAddressCommands() {
     }),
     routerCommand({
       modes: TELEPHONY,
-      path: [
-        ...path,
-        keyword('port', 'Define port'),
-        num('port', 2000, 9999, 'Port number'),
-      ],
+      path: [...path, keyword('port', 'Define port'), num('port', 2000, 9999, 'Port number')],
       run: ({ address, port }, ctx) => set(ctx, address, port),
       no: clear,
     }),
@@ -185,7 +181,10 @@ export const telephonyConfigCommands = [
   }),
   routerCommand({
     modes: DN,
-    path: [keyword('number', 'Define E.164 telephone number'), word('number', 'A sequence of digits')],
+    path: [
+      keyword('number', 'Define E.164 telephone number'),
+      word('number', 'A sequence of digits'),
+    ],
     run: ({ number }, ctx, mode) =>
       /^\d{1,16}$/.test(number)
         ? editDn(ctx, mode, (dn) => void (dn.number = number))

@@ -1,8 +1,9 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import type { PhoneStatus } from '@/engine/api';
+import type { PhoneAction, PhoneStatus } from '@/engine/api';
 import type { SimClient, TopologySource } from '@/engine/client';
 import type { DeviceId } from '@/model';
+import { editorStore } from '@/model/store';
 import { trackLiveState } from './liveState';
 
 /** What each IP phone's screen shows: its registration, number and call. */
@@ -25,4 +26,11 @@ export function trackPhoneStatus(
     (device) => device.kind === 'ipPhone',
     (phone) => client.sim.phoneStatus(phone),
   );
+}
+
+/** The user dials, answers or hangs up on the phone `device`, in the app's simulation. */
+export async function sendPhoneAction(device: DeviceId, action: PhoneAction): Promise<void> {
+  const { startEngine } = await import('@/engine/client');
+  const client = await startEngine(editorStore);
+  await client.sim.phoneAction(device, action);
 }

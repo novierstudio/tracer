@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Switch } from 'radix-ui';
+import { useId, useState } from 'react';
 import type { DeviceModel } from '@/devices/catalog';
 import {
   BAY_LABELS,
@@ -87,6 +88,35 @@ export function PhysicalTab({ device, model }: { device: Device; model: DeviceMo
           {error}
         </p>
       )}
+    </Section>
+  );
+}
+
+/** A phone runs from its power adapter, as Packet Tracer's Physical tab plugs it in, or from PoE. */
+export function PowerAdapterSection({ device }: { device: Extract<Device, { kind: 'ipPhone' }> }) {
+  const id = useId();
+  return (
+    <Section title="Power adapter">
+      <label htmlFor={id} className="flex items-center justify-between gap-3 text-xs text-fg-1">
+        Power adapter plugged in
+        <Switch.Root
+          id={id}
+          checked={device.config.powerAdapter}
+          onCheckedChange={(powerAdapter) =>
+            editorStore.getState().updateConfig({
+              device: device.id,
+              kind: 'ipPhone',
+              config: { ...device.config, powerAdapter },
+            })
+          }
+          className="relative inline-flex h-4 w-7 shrink-0 cursor-default items-center rounded-full bg-surface-3 transition-colors duration-150 data-[state=checked]:bg-ok/80"
+        >
+          <Switch.Thumb className="block size-3 translate-x-0.5 rounded-full bg-surface-1 shadow-xs transition-transform duration-150 data-[state=checked]:translate-x-3.5" />
+        </Switch.Root>
+      </label>
+      <p className="text-2xs text-fg-3">
+        Without it, the phone runs only from a Power over Ethernet switch port.
+      </p>
     </Section>
   );
 }
