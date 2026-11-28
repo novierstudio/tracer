@@ -11,6 +11,7 @@ import type { ModeOf } from '../modes';
 import { ipv4, keyword, mac, num, word } from '../params';
 import { defineCommand } from '../tree';
 import { INVALID_INPUT, type RouterContext } from './context';
+import { showEphone, showEphoneDn, showTelephonyService } from './showTelephony';
 
 const routerCommand = defineCommand<RouterContext>();
 
@@ -237,5 +238,27 @@ export const telephonyConfigCommands = [
         : ctx.reject(INVALID_INPUT);
     },
     no: (_a, ctx, mode) => editEphone(ctx, mode, (ephone) => void (ephone.buttons = [])),
+  }),
+];
+
+const EXEC = ['user-exec', 'priv-exec'] as const;
+const show = keyword('show', 'Show running system information');
+
+/** `show telephony-service`, `show ephone` and `show ephone-dn`. */
+export const telephonyShowCommands = [
+  routerCommand({
+    modes: EXEC,
+    path: [show, keyword('telephony-service', 'Show telephony-service information')],
+    run: (_a, ctx) => showTelephonyService(ctx.device),
+  }),
+  routerCommand({
+    modes: EXEC,
+    path: [show, keyword('ephone', 'Show ethernet phone information')],
+    run: (_a, ctx) => ctx.query('cme', showEphone),
+  }),
+  routerCommand({
+    modes: EXEC,
+    path: [show, keyword('ephone-dn', 'Show ephone-dn (Directory Number) information')],
+    run: (_a, ctx) => ctx.query('cme', showEphoneDn),
   }),
 ];

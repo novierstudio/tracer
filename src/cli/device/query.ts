@@ -1,5 +1,6 @@
 import type {
   AclHits,
+  CmeStatus,
   ArpTableEntry,
   DeviceUnavailable,
   DhcpBindingEntry,
@@ -63,6 +64,8 @@ export interface EngineAnswers {
   readonly layer2: Layer2Status;
   /** HSRP groups as they run now, for `show standby`. */
   readonly standby: readonly HsrpGroupStatus[];
+  /** CME's ephones and their lines, for `show ephone` and `show ephone-dn`. */
+  readonly cme: CmeStatus;
 }
 
 export type EngineQueryKind = keyof EngineAnswers;
