@@ -137,6 +137,9 @@ const KIND_LABEL: Record<DeviceKind, string> = {
   hub: 'Hub',
   accessPoint: 'Access point',
   wirelessRouter: 'Wireless router',
+  ipPhone: 'IP phone',
+  analogPhone: 'Analog phone',
+  sniffer: 'Sniffer',
 };
 
 // The interface name prefix of each PORT/TYPE.
@@ -387,6 +390,17 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       break;
     case 'wirelessRouter':
       device = { ...fields, kind, config: { ...DEFAULT_HOME_ROUTER, hostname } };
+      break;
+    case 'ipPhone':
+      device = {
+        ...fields,
+        kind,
+        config: { hostname, ipv4: { mode: 'dhcp' }, powerAdapter: true },
+      };
+      break;
+    case 'analogPhone':
+    case 'sniffer':
+      device = { ...fields, kind, config: { hostname } };
       break;
     default: {
       const exhaustive: never = kind;

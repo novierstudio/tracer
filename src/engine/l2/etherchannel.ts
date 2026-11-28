@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type {
   Device,
   LoadBalance,
@@ -88,12 +89,12 @@ export function channelGroups(device: Switch): Map<number, PortId[]> {
 
 const ethernet = (device: Switch, port: PortId) => {
   const hardware = device.ports.find((candidate) => candidate.id === port);
-  return hardware && hardware.kind !== 'serial' ? hardware : undefined;
+  return hardware && hasMac(hardware) ? hardware : undefined;
 };
 
 /** The switch's system address in LACP and PAgP: its first Ethernet MAC, as its bridge ID's. */
 function systemMac(device: Switch): MacAddress | undefined {
-  for (const port of device.ports) if (port.kind !== 'serial') return port.mac;
+  for (const port of device.ports) if (hasMac(port)) return port.mac;
   return undefined;
 }
 

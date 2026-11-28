@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Ipv6Status } from '@/engine/api';
 import type { Device, DeviceId, HostIpv6 } from '@/model';
@@ -150,7 +151,7 @@ export function HostIpv6Form({
   const [errors, setErrors] = useState<Errors>({});
   const id = useId();
   const form = draft ?? formFrom(config.ipv6);
-  const port = device.ports.find((candidate) => candidate.kind !== 'serial');
+  const port = device.ports.find((candidate) => hasMac(candidate));
 
   const edit = (patch: Partial<Form>) => {
     setDraft({ ...form, ...patch });

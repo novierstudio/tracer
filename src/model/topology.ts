@@ -27,13 +27,15 @@ export type Point = z.infer<typeof Point>;
  * How each kind of port may be named. IOS devices number theirs by slot, such as
  * `FastEthernet0/1`. Packet Tracer names a hub's and an access point's ports `Port 0`, a home
  * router's `Internet`, `Ethernet 1` and `Wireless`, and a host's radio `Wireless0`; Tracer drops
- * the spaces.
+ * the spaces. An IP phone's are `Switch` and `PC`, a VoIP adapter's `Ethernet` and `Phone`, and a
+ * smartphone's 3G/4G radio `Cell1`.
  */
 const PORT_NAMES = {
-  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet\d+|Internet`,
+  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet\d*|Internet|Switch|PC`,
   gigabitEthernet: String.raw`GigabitEthernet\d+(?:/\d+)*`,
   serial: String.raw`Serial\d+(?:/\d+)*`,
-  wireless: String.raw`Wireless\d*|Port\d+`,
+  wireless: String.raw`Wireless\d*|Port\d+|Cell\d+`,
+  phone: String.raw`Phone\d*`,
 } as const;
 
 const PORT_NAME_PATTERNS = Object.fromEntries(
@@ -121,6 +123,8 @@ export const Port = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('serial'), id: PortId }),
   /** A radio: a host's wireless NIC, or an access point's or home router's. It takes no cable. */
   z.object({ kind: z.literal('wireless'), id: PortId, mac: MacAddress }),
+  /** An RJ-11 jack for an analog phone line. It takes a phone cable and carries no frames. */
+  z.object({ kind: z.literal('phone'), id: PortId }),
 ]);
 export type Port = z.infer<typeof Port>;
 export type PortKind = Port['kind'];
@@ -1148,6 +1152,26 @@ export const WirelessRouterConfig = z.object({
 });
 export type WirelessRouterConfig = z.infer<typeof WirelessRouterConfig>;
 
+/**
+ * An IP phone or a VoIP adapter: a host that takes its address by DHCP and registers with a call
+ * agent. It runs only with power, from its adapter or from a PoE switch port.
+ */
+export const IpPhoneConfig = z.object({
+  hostname: Hostname,
+  ipv4: HostIpv4,
+  /** The power adapter is plugged in, as in Packet Tracer's Physical tab. */
+  powerAdapter: z.boolean(),
+});
+export type IpPhoneConfig = z.infer<typeof IpPhoneConfig>;
+
+/** An analog phone: a handset on a phone line. It has nothing to configure but its name. */
+export const AnalogPhoneConfig = z.object({ hostname: Hostname });
+export type AnalogPhoneConfig = z.infer<typeof AnalogPhoneConfig>;
+
+/** A sniffer: it passes frames between its two ports and captures each one. */
+export const SnifferConfig = z.object({ hostname: Hostname });
+export type SnifferConfig = z.infer<typeof SnifferConfig>;
+
 const deviceFields = {
   id: DeviceId,
   model: z.string().min(1),
@@ -1164,6 +1188,9 @@ const DeviceShape = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hub'), ...deviceFields, config: HubConfig }),
   z.object({ kind: z.literal('accessPoint'), ...deviceFields, config: AccessPointConfig }),
   z.object({ kind: z.literal('wirelessRouter'), ...deviceFields, config: WirelessRouterConfig }),
+  z.object({ kind: z.literal('ipPhone'), ...deviceFields, config: IpPhoneConfig }),
+  z.object({ kind: z.literal('analogPhone'), ...deviceFields, config: AnalogPhoneConfig }),
+  z.object({ kind: z.literal('sniffer'), ...deviceFields, config: SnifferConfig }),
 ]);
 export type Device = z.infer<typeof DeviceShape>;
 export type DeviceKind = Device['kind'];
@@ -1180,7 +1207,7 @@ export type Endpoint = z.infer<typeof Endpoint>;
 export const Link = z.discriminatedUnion('cable', [
   z.object({
     id: LinkId,
-    cable: z.enum(['straight', 'crossover', 'fiber']),
+    cable: z.enum(['straight', 'crossover', 'fiber', 'phone']),
     a: Endpoint,
     b: Endpoint,
   }),

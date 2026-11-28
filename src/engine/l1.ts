@@ -12,6 +12,9 @@ function adminUp(device: Device, port: PortId): boolean {
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return true;
     default: {
       const exhaustive: never = device;

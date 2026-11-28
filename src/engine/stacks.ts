@@ -30,4 +30,7 @@ export const STACKS: Stacks = {
   accessPoint: [bridgeModule],
   // A home router switches its LAN, then routes, serves DHCP and translates as a router does.
   wirelessRouter: [bridgeModule, ipModule],
+  ipPhone: [ipModule],
+  analogPhone: [],
+  sniffer: [],
 };

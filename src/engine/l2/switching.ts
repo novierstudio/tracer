@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { Device, LabSettings, MacAddress, PortId, Switchport, VlanId } from '@/model';
 import { carriesVlan, vlanAllowed } from '@/model/vlans';
 import { ms, type SimDuration, type SimTime } from '../core/time';
@@ -125,7 +126,7 @@ export function vlanPorts(device: Switch, vlan: VlanId) {
  * HSRP router, is for its own interfaces, not to switch.
  */
 const ownAddress = (ctx: DeviceContext, mac: MacAddress) =>
-  ctx.device.ports.some((port) => port.kind !== 'serial' && port.mac === mac) ||
+  ctx.device.ports.some((port) => hasMac(port) && port.mac === mac) ||
   ctx.virtualAddresses().some((entry) => entry.mac === mac);
 
 function forget(state: SwitchState, drop: (entry: Learned) => boolean) {
@@ -162,7 +163,7 @@ function stpContext(ctx: DeviceContext, device: Switch, state: SwitchState): Stp
       const switchport = view.config.interfaces[port]?.switchport;
       const out = isPortChannel(port) ? bundled(state.channel, device, groupOf(port))[0] : port;
       const hardware = device.ports.find((candidate) => candidate.id === out);
-      if (!switchport || !out || !hardware || hardware.kind === 'serial') return;
+      if (!switchport || !out || !hardware || !hasMac(hardware)) return;
       const frame: EthernetFrame = {
         kind: 'ethernet',
         dst: PVST_MAC,

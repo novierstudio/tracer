@@ -55,6 +55,9 @@ function configuredRoutes(
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;

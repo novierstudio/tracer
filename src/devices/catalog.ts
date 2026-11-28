@@ -1,5 +1,6 @@
 import { PortId, type DeviceKind, type PortKind } from '@/model';
 import type { PortSpec } from '@/model';
+import { END_DEVICE_MODELS } from './models/end-devices';
 
 export const DEVICE_CATEGORIES = [
   'routers',
@@ -29,7 +30,15 @@ export type DeviceIconName =
   | 'server'
   | 'hub'
   | 'access-point'
-  | 'wireless-router';
+  | 'wireless-router'
+  | 'printer'
+  | 'tablet'
+  | 'smartphone'
+  | 'tv'
+  | 'ip-phone'
+  | 'voip-adapter'
+  | 'analog-phone'
+  | 'sniffer';
 
 /** The icon for a device whose model the catalog does not know, by its kind. */
 export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
@@ -40,7 +49,13 @@ export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
   hub: 'hub',
   accessPoint: 'access-point',
   wirelessRouter: 'wireless-router',
+  ipPhone: 'ip-phone',
+  analogPhone: 'analog-phone',
+  sniffer: 'sniffer',
 };
+
+/** The apps a host's desktop can show, as Packet Tracer's Desktop tab lists them. */
+export type HostApp = 'ip' | 'prompt' | 'terminal' | 'browser' | 'wireless' | 'editor' | 'email';
 
 export type DeviceModel = {
   readonly id: string;
@@ -53,6 +68,8 @@ export type DeviceModel = {
   readonly ports: readonly PortSpec[];
   /** A multilayer switch: it takes `ip routing`, routed ports and static routes. */
   readonly multilayer?: true;
+  /** A host's desktop apps, in order. Absent means a PC's or a server's full set. */
+  readonly apps?: readonly HostApp[];
 };
 
 const PORT_PREFIX: Record<PortKind, string> = {
@@ -60,6 +77,7 @@ const PORT_PREFIX: Record<PortKind, string> = {
   gigabitEthernet: 'GigabitEthernet',
   serial: 'Serial',
   wireless: 'Wireless',
+  phone: 'Phone',
 };
 
 /** `ports('gigabitEthernet', '0/', 0, 2)` is GigabitEthernet0/0 and GigabitEthernet0/1. */
@@ -208,6 +226,7 @@ export const DEVICE_MODELS = [
     icon: 'server',
     ports: single('gigabitEthernet'),
   },
+  ...END_DEVICE_MODELS,
 ] as const satisfies readonly DeviceModel[];
 
 export type DeviceModelId = (typeof DEVICE_MODELS)[number]['id'];
@@ -231,6 +250,7 @@ const PORT_ABBREVIATION: Record<PortKind, string> = {
   gigabitEthernet: 'Gi',
   serial: 'Serial',
   wireless: 'Wireless',
+  phone: 'Phone',
 };
 
 /** "2× Gi, 2× Serial", in the order the kinds first appear. Fiber ports say so. */

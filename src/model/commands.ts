@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import { produce, type Draft } from 'immer';
 import type { AnnotationId, DeviceId, IdSource, LinkId } from './ids';
 import { labSettings } from './defaults';
@@ -150,7 +151,7 @@ export function swapNic(
     return err({ kind: 'device-kind-mismatch', device, expected: 'pc', actual: current.kind });
   }
   const [old] = current.ports;
-  if (!old || old.kind === 'serial' || port.kind === 'serial') return ok(topology);
+  if (!old || !hasMac(old) || port.kind === 'serial' || port.kind === 'phone') return ok(topology);
   if (old.id === port.id && old.kind === port.kind) return ok(topology);
   const mac = old.mac;
   const fresh: Port =
@@ -320,7 +321,7 @@ export function createDevice(
 
   const takenMacs = new Set(
     Object.values(topology.devices).flatMap((device) =>
-      device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac])),
+      device.ports.flatMap((port) => (!hasMac(port) ? [] : [port.mac])),
     ),
   );
   const freshMac = (): MacAddress => {
@@ -331,7 +332,7 @@ export function createDevice(
   };
 
   const ports = spec.ports.map((port): Port => {
-    if (port.kind === 'serial') return { kind: 'serial', id: port.id };
+    if (port.kind === 'serial' || port.kind === 'phone') return { kind: port.kind, id: port.id };
     if (port.kind === 'wireless') return { kind: 'wireless', id: port.id, mac: freshMac() };
     return { kind: port.kind, id: port.id, mac: freshMac(), ...(port.fiber && { fiber: true }) };
   });
@@ -395,6 +396,16 @@ export function createDevice(
         kind: 'wirelessRouter',
         config: { ...DEFAULT_HOME_ROUTER, ...spec.config, hostname },
       };
+    // A phone ships asking DHCP for its address, with its power adapter in the box.
+    case 'ipPhone':
+      return {
+        ...fields,
+        kind: 'ipPhone',
+        config: { ipv4: { mode: 'dhcp' }, powerAdapter: false, ...spec.config, hostname },
+      };
+    case 'analogPhone':
+    case 'sniffer':
+      return { ...fields, kind: spec.kind, config: { ...spec.config, hostname } };
     default: {
       const exhaustive: never = spec;
       return exhaustive;
@@ -447,6 +458,12 @@ function withConfig(device: Device, update: ConfigUpdate): Device | undefined {
       return device.kind === 'accessPoint' ? { ...device, config: update.config } : undefined;
     case 'wirelessRouter':
       return device.kind === 'wirelessRouter' ? { ...device, config: update.config } : undefined;
+    case 'ipPhone':
+      return device.kind === 'ipPhone' ? { ...device, config: update.config } : undefined;
+    case 'analogPhone':
+      return device.kind === 'analogPhone' ? { ...device, config: update.config } : undefined;
+    case 'sniffer':
+      return device.kind === 'sniffer' ? { ...device, config: update.config } : undefined;
     default: {
       const exhaustive: never = update;
       return exhaustive;

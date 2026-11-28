@@ -116,7 +116,7 @@ function DhcpStatus({ device }: { device: DeviceId }) {
 export function HostAddressForm({
   device,
 }: {
-  device: Extract<Device, { kind: 'pc' | 'server' }>;
+  device: Extract<Device, { kind: 'pc' | 'server' | 'ipPhone' }>;
 }) {
   const { config } = device;
   const [draft, setDraft] = useState<Form | null>(null);
@@ -142,11 +142,14 @@ export function HostAddressForm({
     event.preventDefault();
     const parsed = parseForm(form);
     if (!parsed.ok) return setErrors(parsed.errors);
-    editorStore.getState().updateConfig({
-      device: device.id,
-      kind: device.kind,
-      config: { ...config, ipv4: parsed.value },
-    });
+    const ipv4 = parsed.value;
+    editorStore
+      .getState()
+      .updateConfig(
+        device.kind === 'ipPhone'
+          ? { device: device.id, kind: device.kind, config: { ...device.config, ipv4 } }
+          : { device: device.id, kind: device.kind, config: { ...device.config, ipv4 } },
+      );
     reset();
   };
 

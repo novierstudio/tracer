@@ -1,3 +1,4 @@
+import { hasMac, type MacPort } from '@/model/cabling';
 import { addressOf, gatewayOf } from '@/engine/l3/hostAddress';
 import type { UnreachableCode } from '@/engine/pdu';
 import {
@@ -7,7 +8,6 @@ import {
   type Device,
   type Ipv4Address,
   type MacAddress,
-  type Port,
   type Topology,
 } from '@/model';
 import {
@@ -34,11 +34,11 @@ export type HostDevice = Extract<Device, { kind: 'pc' | 'server' }>;
 export const isHostDevice = (device: Device | undefined): device is HostDevice =>
   device?.kind === 'pc' || device?.kind === 'server';
 
-export type EthernetPort = Exclude<Port, { kind: 'serial' }>;
+export type EthernetPort = MacPort;
 
 /** The host's one address belongs to its first Ethernet port, as in the inspector. */
 export function addressPort(device: HostDevice): EthernetPort | undefined {
-  return device.ports.find((port): port is EthernetPort => port.kind !== 'serial');
+  return device.ports.find(hasMac);
 }
 
 /** Whether the host's network card is connected: a cable in its port, or its radio associated. */

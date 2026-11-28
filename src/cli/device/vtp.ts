@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { VtpStatus } from '../../engine/api';
 import {
   afterVlanChange,
@@ -88,7 +89,7 @@ export function showVtpStatus(status: VtpStatus | undefined, device: SwitchDevic
   const label = (text: string, width: number) => `${text.padEnd(width)}: `;
   const top = (text: string, value: string | number) => `${label(text, 32)}${value}`;
   const feature = (text: string, value: string | number) => `${label(text, 34)}${value}`;
-  const mac = device.ports.find((port) => port.kind !== 'serial')?.mac;
+  const mac = device.ports.find((port) => hasMac(port))?.mac;
   const updater = status?.localUpdater;
   const [digest1 = '', digest2 = ''] = digestLines(vtpDigest(config));
   return [

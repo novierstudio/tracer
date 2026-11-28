@@ -26,6 +26,9 @@ const CONSOLE_PORTS: Readonly<Record<DeviceKind, ConsolePort | undefined>> = {
   hub: undefined,
   accessPoint: undefined,
   wirelessRouter: undefined,
+  ipPhone: undefined,
+  analogPhone: undefined,
+  sniffer: undefined,
 };
 
 /** Every router and switch has a Console port, and every PC an RS-232 port. Other devices have neither. */

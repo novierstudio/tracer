@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { FrameEvent, SentFrame } from '@/engine/events';
 import type { Frame } from '@/engine/frame';
 import type { DnsMessage } from '@/engine/dns';
@@ -326,6 +327,8 @@ export function ownAddresses(device: Device): Ipv4Address[] {
   switch (device.kind) {
     case 'hub':
     case 'accessPoint':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     case 'wirelessRouter': {
       const { wan, lan } = device.config;
@@ -335,6 +338,7 @@ export function ownAddresses(device: Device): Ipv4Address[] {
     }
     case 'pc':
     case 'server':
+    case 'ipPhone':
       return device.config.ipv4.mode === 'static' && device.config.ipv4.address
         ? [device.config.ipv4.address.address]
         : [];
@@ -354,7 +358,7 @@ export function ownAddresses(device: Device): Ipv4Address[] {
 }
 
 const ownMac = (device: Device, mac: MacAddress) =>
-  device.ports.some((port) => port.kind !== 'serial' && port.mac === mac);
+  device.ports.some((port) => hasMac(port) && port.mac === mac);
 
 /** The HSRP groups configured on the device's interfaces, with each one's version. */
 function hsrpGroups(device: Device): { group: number; version: 1 | 2 }[] {
@@ -632,7 +636,7 @@ function decideIp(
   // A DHCP host's address is not in its config, but a unicast frame for its MAC is for it.
   const leasedHere =
     unicastToMe &&
-    (device.kind === 'pc' || device.kind === 'server') &&
+    (device.kind === 'pc' || device.kind === 'server' || device.kind === 'ipPhone') &&
     device.config.ipv4.mode === 'dhcp';
   const mine = leasedHere || ownAddresses(device).includes(packet.dst);
   for (const { port, frame } of sent) {
@@ -702,7 +706,7 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'server': {
       const { ipv6 } = device.config;
       const linkLocals = device.ports.flatMap((port) =>
-        port.kind === 'serial' ? [] : [linkLocalOf(port.mac)],
+        !hasMac(port) ? [] : [linkLocalOf(port.mac)],
       );
       return ipv6?.mode === 'static' && ipv6.address
         ? [...linkLocals, ipv6.address.address]
@@ -725,6 +729,9 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
   }
 }

@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { Device, PortId, StpTimers, VlanId } from '@/model';
 import { carriesVlan, DEFAULT_BRIDGE_PRIORITY } from '@/model/vlans';
 import { ms, type SimDuration, type SimTime } from '../core/time';
@@ -144,7 +145,7 @@ const comparePorts = (a: StpPortId, b: StpPortId) => a.priority - b.priority || 
 
 /** A switch's bridge address is its first Ethernet MAC, as its VLAN interface's is. */
 function bridgeMac(device: Switch) {
-  for (const port of device.ports) if (port.kind !== 'serial') return port.mac;
+  for (const port of device.ports) if (hasMac(port)) return port.mac;
   return UNKNOWN_MAC;
 }
 

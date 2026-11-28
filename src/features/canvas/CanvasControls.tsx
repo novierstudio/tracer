@@ -78,6 +78,7 @@ const SWATCH: Record<Cable, string> = {
   fiber: 'M1 5h18',
   serial: 'M1 5h6l2-4 2 8 2-4h6',
   console: 'M1 5h18',
+  phone: 'M1 5h18',
 };
 
 /** A short sample of how each cable type is drawn on the canvas. */
@@ -104,6 +105,7 @@ const CABLE_TOOLBAR_LABELS: Record<CableChoice, string> = {
   fiber: 'Fiber',
   serial: 'Serial',
   console: 'Console',
+  phone: 'Phone',
 };
 
 const CABLE_OPTIONS = CABLE_CHOICES.map((cable) => ({

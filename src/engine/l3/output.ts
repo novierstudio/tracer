@@ -20,9 +20,12 @@ export const INITIAL_TTL: Record<DeviceKind, number> = {
   pc: 128,
   server: 128,
   wirelessRouter: 64,
-  // A hub and an access point run no IP.
+  ipPhone: 64,
+  // A hub, an access point, an analog phone and a sniffer run no IP.
   hub: 0,
   accessPoint: 0,
+  analogPhone: 0,
+  sniffer: 0,
 };
 
 /** Hands a packet to the next hop. A LAN resolves the neighbour's MAC first. */

@@ -1,17 +1,18 @@
-import type { Device, HostIpv4, Ipv4Address, Ipv4Cidr, Port } from '@/model';
-import { WAN_PORT } from '@/model/cabling';
+import type { Device, HostIpv4, Ipv4Address, Ipv4Cidr } from '@/model';
+import { WAN_PORT, hasMac, type MacPort } from '@/model/cabling';
 import type { DhcpClient, Lease } from './dhcpClient';
 
-type Host = Extract<Device, { kind: 'pc' | 'server' }>;
+type Host = Extract<Device, { kind: 'pc' | 'server' | 'ipPhone' }>;
 
+/** A device with one address of its own, from its config or from DHCP: a PC, a server or a phone. */
 export const isHost = (device: Device): device is Host =>
-  device.kind === 'pc' || device.kind === 'server';
+  device.kind === 'pc' || device.kind === 'server' || device.kind === 'ipPhone';
 
-type EthernetPort = Exclude<Port, { kind: 'serial' }>;
+type EthernetPort = MacPort;
 
 /** A host's address belongs to its first Ethernet port, or to its wireless NIC. */
 export const hostPort = (device: Host): EthernetPort | undefined =>
-  device.ports.find((port): port is EthernetPort => port.kind !== 'serial');
+  device.ports.find(hasMac);
 
 /**
  * The port a device addresses as a host does, statically or by DHCP, with the settings for it:
@@ -24,7 +25,7 @@ export function addressedPort(device: Device): { port: EthernetPort; ipv4: HostI
   }
   if (device.kind !== 'wirelessRouter') return undefined;
   const port = device.ports.find((candidate) => candidate.id === WAN_PORT);
-  return port && port.kind !== 'serial' ? { port, ipv4: device.config.wan } : undefined;
+  return port && hasMac(port) ? { port, ipv4: device.config.wan } : undefined;
 }
 
 /**

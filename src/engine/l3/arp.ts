@@ -21,9 +21,12 @@ export const ARP_TIMEOUT: Record<DeviceKind, SimDuration> = {
   pc: ms(2 * 60_000),
   server: ms(2 * 60_000),
   wirelessRouter: ms(4 * 60 * 60_000),
-  // A hub and an access point run no IP.
+  ipPhone: ms(2 * 60_000),
+  // A hub, an access point, an analog phone and a sniffer run no IP.
   hub: ms(0),
   accessPoint: ms(0),
+  analogPhone: ms(0),
+  sniffer: ms(0),
 };
 
 /** A request unanswered for this long is sent again, up to ARP_TRIES requests in all. */

@@ -102,6 +102,7 @@ function configuredRoutes(
       return device.config.staticRoutes;
     case 'pc':
     case 'server':
+    case 'ipPhone':
     case 'wirelessRouter': {
       const gateway = host && gatewayOf(host);
       return gateway
@@ -117,6 +118,8 @@ function configuredRoutes(
     }
     case 'hub':
     case 'accessPoint':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;
