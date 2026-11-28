@@ -11,8 +11,17 @@ export const isHost = (device: Device): device is Host =>
 
 type EthernetPort = MacPort;
 
-/** A host's address belongs to its first Ethernet port, or to its wireless NIC. */
-export const hostPort = (device: Host): EthernetPort | undefined => device.ports.find(hasMac);
+const isCellular = (port: EthernetPort) => port.kind === 'wireless' && port.cellular === true;
+
+/**
+ * A host's address belongs to its first Ethernet port or Wi-Fi NIC. A smartphone or tablet that
+ * has joined no Wi-Fi network takes it on its 3G/4G radio instead.
+ */
+export function hostPort(device: Host): EthernetPort | undefined {
+  const cellular = device.ports.find((port) => hasMac(port) && isCellular(port));
+  if (cellular && device.kind === 'pc' && !device.config.wireless) return cellular as EthernetPort;
+  return device.ports.find((port): port is EthernetPort => hasMac(port) && !isCellular(port));
+}
 
 const firstPort = (device: Device): MacPort | undefined => device.ports.find(hasMac);
 

@@ -1,6 +1,6 @@
 import { apBroadcastsOf, lapStatuses } from '@/features/simulation/wirelessStatus';
-import { hasMac, type MacPort } from '@/model/cabling';
-import { addressOf, gatewayOf } from '@/engine/l3/hostAddress';
+import type { MacPort } from '@/model/cabling';
+import { addressOf, gatewayOf, hostPort } from '@/engine/l3/hostAddress';
 import type { UnreachableCode } from '@/engine/pdu';
 import {
   associations,
@@ -39,7 +39,7 @@ export type EthernetPort = MacPort;
 
 /** The host's one address belongs to its first Ethernet port, as in the inspector. */
 export function addressPort(device: HostDevice): EthernetPort | undefined {
-  return device.ports.find(hasMac);
+  return hostPort(device);
 }
 
 /** Whether the host's network card is connected: a cable in its port, or its radio associated. */

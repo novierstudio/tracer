@@ -1,6 +1,7 @@
 import { PortId, type PortKind, type PortSpec } from '@/model';
 import type { DeviceModel } from '../catalog';
-import { radio, single, WIRELESS_NIC } from '../ports';
+import { single, WIRELESS_NIC } from '../ports';
+import { CELLULAR_NIC } from './wireless-iot';
 
 /** A port Packet Tracer names without a slot number, such as an IP phone's `Switch`. */
 const port = (kind: PortKind, name: string): PortSpec => ({ kind, id: PortId.parse(name) });
@@ -33,7 +34,8 @@ export const END_DEVICE_MODELS = [
     kind: 'pc',
     hostnamePrefix: 'TabletPC',
     icon: 'tablet',
-    ports: [RADIO],
+    // Wi-Fi carries its address; its 3G/4G radio joins the nearest cell tower.
+    ports: [RADIO, CELLULAR_NIC],
     apps: HANDHELD_APPS,
   },
   {
@@ -43,8 +45,8 @@ export const END_DEVICE_MODELS = [
     kind: 'pc',
     hostnamePrefix: 'Smartphone',
     icon: 'smartphone',
-    // Its 3G/4G radio joins a cell tower; Wi-Fi carries its address.
-    ports: [RADIO, radio('Cell1')],
+    // Wi-Fi carries its address; its 3G/4G radio joins the nearest cell tower.
+    ports: [RADIO, CELLULAR_NIC],
     apps: HANDHELD_APPS,
   },
   {
