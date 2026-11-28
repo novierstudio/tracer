@@ -159,6 +159,8 @@ export type DhcpGrant = {
   readonly dnsServers: readonly Ipv4Address[];
   /** Option 43, Cisco's sub-option 241: the wireless LAN controllers a lightweight AP joins. */
   readonly controllers?: readonly Ipv4Address[];
+  /** Option 150, Cisco's TFTP servers, which an IP phone registers with. Absent when unset. */
+  readonly tftpServers?: readonly Ipv4Address[];
 };
 
 /**

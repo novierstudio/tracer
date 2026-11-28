@@ -21,6 +21,8 @@ export type Lease = {
   readonly dns: readonly Ipv4Address[];
   /** The wireless LAN controllers option 43 named, which a lightweight AP joins. */
   readonly controllers?: readonly Ipv4Address[];
+  /** Option 150's TFTP servers, where an IP phone finds its call agent. */
+  readonly tftpServers?: readonly Ipv4Address[];
   /** The server that granted it, which renewals and the release go to. */
   readonly server: Ipv4Address;
   /**
@@ -229,12 +231,14 @@ function request(ctx: IpContext, offer: Offer, tries: number, fallback: Ipv4Cidr
 }
 
 function bind(ctx: IpContext, ack: Ack, via: MacAddress) {
-  const { yiaddr, subnetMask, routers, dnsServers, serverId, leaseTime, controllers } = ack;
+  const { yiaddr, subnetMask, routers, dnsServers, serverId, leaseTime, controllers, tftpServers } =
+    ack;
   const lease: Lease = {
     address: { address: yiaddr, prefixLength: subnetMask },
     ...(routers[0] && { gateway: routers[0] }),
     dns: dnsServers,
     ...(controllers && { controllers }),
+    ...(tftpServers && { tftpServers }),
     server: serverId,
     via,
     obtainedAt: ctx.now,

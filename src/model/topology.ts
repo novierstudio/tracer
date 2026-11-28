@@ -548,6 +548,8 @@ export const DhcpPool = z.object({
   defaultRouters: optionAddresses,
   /** `dns-server`, in order of preference. */
   dnsServers: optionAddresses,
+  /** `option 150 ip`: the TFTP servers an IP phone takes its config from, its call agent's. */
+  tftpServers: optionAddresses,
   /** Absent means DEFAULT_DHCP_LEASE. */
   lease: DhcpLease.optional(),
   /** `option 43 ip`: the wireless LAN controllers a lightweight AP that leases here joins. */
