@@ -45,7 +45,7 @@ const lamp = {
     cylinder(model, 0.6, 0.16, [0, 0.08, 0], look.charcoal, undefined, 40);
     torus(model, 0.6, 0.04, [0, 0.16, 0], look.accent, [Math.PI / 2, 0, 0]);
     cylinder(model, 0.07, 1.3, [0, 0.8, 0], look.steel, undefined, 16);
-    // A warm bulb under a cone of a shade.
+    // A bulb under a cone of a shade.
     sphere(model, 0.26, [0, 1.38, 0], look.glow);
     cone(model, 0.4, 0.85, 0.8, [0, 1.75, 0], look.shell, undefined, 40);
     cylinder(model, 0.4, 0.04, [0, 2.16, 0], look.trim, undefined, 40);
@@ -137,7 +137,7 @@ const motion = {
       [0, 1.0, 0.3],
       [Math.PI / 2, 0, 0],
     );
-    lens.material = look.toon('#e9e4f8', { stroke: 0.7 });
+    lens.material = look.toon('#e6e1d8', { stroke: 0.7 });
     box(model, [0.1, 0.1, 0.05], [0.28, 0.6, 0.31], look.accentGlow, 0.03);
     box(model, [0.9, 0.1, 0.1], [0, 0.48, 0.3], look.accent, 0.03);
     return model;
