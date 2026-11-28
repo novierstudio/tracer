@@ -290,6 +290,12 @@ export type VlanRange = z.infer<typeof VlanRange>;
  */
 const allowedVlans = z.array(VlanRange).optional();
 
+/**
+ * `switchport voice vlan`: an access port also carries this VLAN, tagged, for an IP phone, which
+ * learns it by CDP. A trunk keeps it for when the port goes back to access.
+ */
+const voiceVlan = VlanId.optional();
+
 /** Each mode also keeps the other mode's VLAN settings, as IOS does, so switching back restores them. */
 export const Switchport = z.discriminatedUnion('mode', [
   z.object({
@@ -297,12 +303,14 @@ export const Switchport = z.discriminatedUnion('mode', [
     vlan: VlanId,
     nativeVlan: VlanId.optional(),
     allowedVlans,
+    voiceVlan,
   }),
   z.object({
     mode: z.literal('trunk'),
     nativeVlan: VlanId,
     accessVlan: VlanId.optional(),
     allowedVlans,
+    voiceVlan,
   }),
 ]);
 export type Switchport = z.infer<typeof Switchport>;

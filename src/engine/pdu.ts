@@ -325,6 +325,8 @@ export type CdpPacket = {
   readonly software: string;
   /** A switchport's access or native VLAN. */
   readonly nativeVlan?: VlanId;
+  /** An access port's voice VLAN, the Appliance VLAN-ID an IP phone tags its own frames with. */
+  readonly voiceVlan?: VlanId;
   readonly duplex: 'full' | 'half';
 };
 

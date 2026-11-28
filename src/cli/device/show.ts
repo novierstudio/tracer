@@ -171,6 +171,9 @@ function switchportLines(switchport: Switchport, modeAccess: boolean | undefined
   }
   if (switchport.mode === 'trunk') lines.push(' switchport mode trunk');
   else if (modeAccess) lines.push(' switchport mode access');
+  if (switchport.voiceVlan !== undefined) {
+    lines.push(` switchport voice vlan ${switchport.voiceVlan}`);
+  }
   return lines;
 }
 

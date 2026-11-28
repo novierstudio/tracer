@@ -70,7 +70,7 @@ export const isSwitched = (port: SwitchInterface): port is SwitchedInterface =>
 /** Whether a switchport forwards frames of `vlan`: its access VLAN, or a VLAN its trunk allows. */
 export function carriesVlan(switchport: Switchport, vlan: VlanId): boolean {
   return switchport.mode === 'access'
-    ? switchport.vlan === vlan
+    ? switchport.vlan === vlan || switchport.voiceVlan === vlan
     : vlanAllowed(switchport.allowedVlans, vlan);
 }
 

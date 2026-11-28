@@ -150,6 +150,8 @@ const CDP: Protocol<CdpPacket, Port> = {
       platform: device.model,
       software: IOS_SOFTWARE,
       ...(switchport && { nativeVlan: portVlan(switchport) }),
+      ...(switchport?.mode === 'access' &&
+        switchport.voiceVlan !== undefined && { voiceVlan: switchport.voiceVlan }),
       duplex: device.config.interfaces[port.id]?.duplex ?? 'full',
     };
   },
