@@ -8,6 +8,7 @@ import type {
   SubinterfaceId,
   VlanId,
 } from '@/model';
+import { hasMac } from '@/model/cabling';
 import { parentPort } from '@/model/vlans';
 import { bridgedPorts, HOME_LAN, isGateway, uplinkPort, type Gateway } from '@/model/wireless';
 import { egressFrame, ingressVlan, vlanPorts } from '../l2/switching';
@@ -77,10 +78,9 @@ function routedPorts(
   for (const port of device.ports) {
     const ipv4 = addressOf(port.id);
     if (!ipv4 || !links.portUp(port.id)) continue;
-    const medium: Medium =
-      port.kind === 'serial'
-        ? { kind: 'serial', port: port.id }
-        : { kind: 'ethernet', port: port.id, mac: port.mac };
+    const medium: Medium = !hasMac(port)
+      ? { kind: 'serial', port: port.id }
+      : { kind: 'ethernet', port: port.id, mac: port.mac };
     found.push({ name: port.id, cidr: ipv4, medium });
   }
   return found;
@@ -95,7 +95,7 @@ function subinterfaces(device: Router, portUp: (port: PortId) => boolean): IpInt
     const port = device.ports.find(
       (candidate) => candidate.id === parentPort(name as SubinterfaceId),
     );
-    if (!port || port.kind === 'serial' || !portUp(port.id)) continue;
+    if (!port || !hasMac(port) || !portUp(port.id)) continue;
     const medium: Medium = {
       kind: 'ethernet',
       port: port.id,
@@ -109,7 +109,7 @@ function subinterfaces(device: Router, portUp: (port: PortId) => boolean): IpInt
 
 /** A VLAN interface answers with the switch's first Ethernet address, as `show interfaces` says. */
 function sviMac(device: Switch): MacAddress | undefined {
-  for (const port of device.ports) if (port.kind !== 'serial') return port.mac;
+  for (const port of device.ports) if (hasMac(port)) return port.mac;
   return undefined;
 }
 
@@ -138,12 +138,13 @@ function svis(device: Switch, links: Links): IpInterface[] {
 /**
  * The device's working IP interfaces, from its config and its link state now. A physical port
  * counts while its link is up, which already means it is not shut down. A host's one address is
- * `host`'s, whether its config set it or DHCP did.
+ * `host`'s, whether its config set it or DHCP did. A phone tags its frames with `voiceVlan`.
  */
 export function ipInterfaces(
   device: Device,
   links: Links,
   host: HostAddressing | undefined,
+  voiceVlan?: VlanId,
 ): IpInterface[] {
   const portUp = (port: PortId) => links.portUp(port);
   switch (device.kind) {
@@ -159,15 +160,17 @@ export function ipInterfaces(
     case 'pc':
     case 'server':
     case 'wlc':
-    case 'lightweightAp': {
+    case 'lightweightAp':
+    case 'ipPhone': {
       const address = host && addressOf(host);
       const port = addressedPort(device)?.port;
       if (!address || !port || !portUp(port.id)) return [];
+      const tag = voiceVlan !== undefined && { tag: voiceVlan };
       return [
         {
           name: port.id,
           cidr: address,
-          medium: { kind: 'ethernet', port: port.id, mac: port.mac },
+          medium: { kind: 'ethernet', port: port.id, mac: port.mac, ...tag },
         },
       ];
     }
@@ -185,6 +188,8 @@ export function ipInterfaces(
     case 'hub':
     case 'accessPoint':
     case 'cellTower':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;
@@ -208,7 +213,7 @@ function homeRouterInterfaces(
   const uplink = uplinkPort(device);
   const wan = device.ports.find((port) => port.id === uplink);
   const address = host && addressOf(host);
-  if (wan && wan.kind !== 'serial' && address && links.portUp(wan.id)) {
+  if (wan && hasMac(wan) && address && links.portUp(wan.id)) {
     found.push({
       name: wan.id,
       cidr: address,
@@ -216,7 +221,7 @@ function homeRouterInterfaces(
     });
   }
   const lan = device.ports.find((port) => port.id !== uplink);
-  if (lan && lan.kind !== 'serial') {
+  if (lan && hasMac(lan)) {
     const medium = { kind: 'svi', vlan: 1 as VlanId, mac: lan.mac } as const;
     found.push({ name: HOME_LAN, cidr: device.config.lan, medium });
   }

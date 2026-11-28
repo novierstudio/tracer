@@ -121,11 +121,11 @@ export function hostAddressingOf(ctx: IpContext): HostAddressing | undefined {
 }
 
 export const interfacesOf = (ctx: IpContext): IpInterface[] =>
-  ipInterfaces(ctx.device, ctx, hostAddressingOf(ctx));
+  ipInterfaces(ctx.device, ctx, hostAddressingOf(ctx), ctx.state.apps.phone.voiceVlan);
 
 export function routesOf(ctx: IpContext): { interfaces: IpInterface[]; routes: Route[] } {
   const host = hostAddressingOf(ctx);
-  const interfaces = ipInterfaces(ctx.device, ctx, host);
+  const interfaces = ipInterfaces(ctx.device, ctx, host, ctx.state.apps.phone.voiceVlan);
   const routes = routingTable(ctx.device, interfaces, host, ctx.learnedRoutes());
   return { interfaces, routes };
 }

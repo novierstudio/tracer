@@ -79,6 +79,7 @@ import {
 import { aclCommands } from './acl';
 import { execCommands } from './exec';
 import { dhcpCommands } from './dhcp';
+import { telephonyConfigCommands, telephonyShowCommands } from './telephony';
 import { ipv6Commands } from './ipv6';
 import { eigrpCommands } from './eigrp';
 import { natCommands } from './nat';
@@ -868,6 +869,8 @@ export const routerCommands = [
   ...aclCommands,
   ...natCommands,
   ...ipv6Commands,
+  ...telephonyConfigCommands,
+  ...telephonyShowCommands,
 ];
 
 /** `ip helper-address`: relay the DHCP broadcasts heard on an interface to a server elsewhere. */
@@ -1009,11 +1012,15 @@ const defaultVlanName = (vlan: VlanId) =>
  * `switchport access vlan` on a VLAN the switch lacks creates it, as IOS does, except on a VTP
  * client, which takes its VLANs from the domain.
  */
-function ensureVlan(ctx: SwitchContext, vlan: VlanId): readonly string[] {
+function ensureVlan(
+  ctx: SwitchContext,
+  vlan: VlanId,
+  role: 'Access' | 'Voice' = 'Access',
+): readonly string[] {
   if (vlan in ctx.device.config.vlans || isVtpClient(ctx)) return NOTHING;
   ctx.device.config.vlans[vlan] = { name: defaultVlanName(vlan) };
   countVlanChange(ctx);
-  return [`% Access VLAN does not exist. Creating vlan ${vlan}`];
+  return [`% ${role} VLAN does not exist. Creating vlan ${vlan}`];
 }
 
 const VLAN_NAME_MAX = 32;
@@ -1057,6 +1064,7 @@ function setSwitchportMode(port: Draft<SwitchedInterface>, mode: 'access' | 'tru
   if (current.mode === mode) return;
   const { allowedVlans } = current;
   const allowed = allowedVlans && { allowedVlans };
+  const voice = current.voiceVlan && { voiceVlan: current.voiceVlan };
   if (current.mode === 'access') {
     const accessVlan = orUnset(current.vlan);
     port.switchport = {
@@ -1064,6 +1072,7 @@ function setSwitchportMode(port: Draft<SwitchedInterface>, mode: 'access' | 'tru
       nativeVlan: current.nativeVlan ?? DEFAULT_VLAN,
       ...(accessVlan && { accessVlan }),
       ...allowed,
+      ...voice,
     };
   } else {
     const nativeVlan = orUnset(current.nativeVlan);
@@ -1072,6 +1081,7 @@ function setSwitchportMode(port: Draft<SwitchedInterface>, mode: 'access' | 'tru
       vlan: current.accessVlan ?? DEFAULT_VLAN,
       ...(nativeVlan && { nativeVlan }),
       ...allowed,
+      ...voice,
     };
   }
 }
@@ -1289,6 +1299,22 @@ export const switchCommands = [
       return ensureVlan(ctx, id);
     },
     no: (_a, ctx, mode) => eachSwitchport(ctx, mode, (port) => setAccessVlan(port, DEFAULT_VLAN)),
+  }),
+  switchCommand({
+    modes: IF,
+    path: [
+      switchport,
+      keyword('voice', 'Voice appliance attributes'),
+      keyword('vlan', 'Vlan for voice traffic'),
+      num('vlan', 1, 4094, 'Vlan for voice traffic'),
+    ],
+    run: ({ vlan }, ctx, mode) => {
+      const id = VlanId.parse(vlan);
+      eachSwitchport(ctx, mode, (port) => void (port.switchport.voiceVlan = id));
+      return ensureVlan(ctx, id, 'Voice');
+    },
+    no: (_a, ctx, mode) =>
+      eachSwitchport(ctx, mode, (port) => void delete port.switchport.voiceVlan),
   }),
   switchCommand({
     modes: IF,

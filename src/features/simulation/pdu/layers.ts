@@ -663,6 +663,15 @@ function dhcpOptions(message: DhcpMessage): Part[] {
           bytes: option(43, [0xf1, addresses.length, ...addresses]),
         });
       }
+      if (message.tftpServers) {
+        parts.push({
+          id: 'dhcp.option.150',
+          label: 'TFTP servers',
+          value: message.tftpServers.join(', '),
+          explain: 'Option 150. Where an IP phone fetches its config and registers for a number.',
+          bytes: option(150, addressList(message.tftpServers)),
+        });
+      }
       break;
     }
   }

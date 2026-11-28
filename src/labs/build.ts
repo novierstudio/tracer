@@ -3,6 +3,7 @@
  * line, cables and notes. `pnpm labs` rewrites every `.tracer.json` file from it; the app never
  * imports it.
  */
+import { hasMac } from '@/model/cabling';
 import { applyLines, toConfigUpdate, type IosDevice } from '@/cli';
 import type { DeviceModelId } from '@/devices/catalog';
 import { createDevice } from '@/devices/create';
@@ -161,7 +162,7 @@ function labBuilder(id: string) {
       add(name, 'laptop', x, y, (device) => {
         if (device.kind !== 'pc') throw new Error(`${name} is not a PC`);
         const [card] = device.ports;
-        if (!card || card.kind === 'serial') throw new Error(`${name} has no Ethernet card`);
+        if (!card || !hasMac(card)) throw new Error(`${name} has no Ethernet card`);
         device.ports = [{ kind: 'wireless', id: PortId.parse('Wireless0'), mac: card.mac }];
         device.config.ipv4 = { mode: 'dhcp' };
         if (join) {
@@ -1409,6 +1410,76 @@ function smartHome() {
   return lab.topology;
 }
 
+/** CME on a router, a voice VLAN on the switch, and two 7960s that call each other. */
+function voiceCme() {
+  const lab = labBuilder('voice-cme');
+  lab.ios('R1', 'router-4g', 424, 40, [
+    'interface GigabitEthernet0/0',
+    ' no shutdown',
+    'interface GigabitEthernet0/0.10',
+    ' encapsulation dot1Q 10',
+    ' ip address 192.168.10.1 255.255.255.0',
+    'interface GigabitEthernet0/0.150',
+    ' encapsulation dot1Q 150',
+    ' ip address 192.168.150.1 255.255.255.0',
+    'ip dhcp excluded-address 192.168.10.1',
+    'ip dhcp excluded-address 192.168.150.1',
+    'ip dhcp pool data',
+    ' network 192.168.10.0 255.255.255.0',
+    ' default-router 192.168.10.1',
+    'ip dhcp pool voice',
+    ' network 192.168.150.0 255.255.255.0',
+    ' default-router 192.168.150.1',
+    ' option 150 ip 192.168.150.1',
+    'telephony-service',
+    ' max-ephones 5',
+    ' max-dn 5',
+    ' ip source-address 192.168.150.1 port 2000',
+    ' auto assign 1 to 5',
+    'ephone-dn 1',
+    ' number 1001',
+    'ephone-dn 2',
+    ' number 1002',
+  ]);
+  lab.ios('SW1', 'switch-24', 424, 232, [
+    'vlan 10',
+    ' name DATA',
+    'vlan 150',
+    ' name VOICE',
+    'interface range FastEthernet0/1 - 2',
+    ' switchport mode access',
+    ' switchport access vlan 10',
+    ' switchport voice vlan 150',
+    ' spanning-tree portfast',
+    'interface GigabitEthernet0/1',
+    ' switchport mode trunk',
+  ]);
+  const plugIn = (device: Device) => {
+    if (device.kind !== 'ipPhone') throw new Error(`${device.config.hostname} is not a phone`);
+    device.config.powerAdapter = true;
+  };
+  lab.device('Phone1', 'ip-phone-7960', 232, 424, plugIn);
+  lab.device('Phone2', 'ip-phone-7960', 616, 424, plugIn);
+  lab.dhcpPc('PC1', 232, 616);
+  lab.cable(['R1', 'GigabitEthernet0/0'], ['SW1', 'GigabitEthernet0/1']);
+  lab.cable(['Phone1', 'Switch'], ['SW1', 'FastEthernet0/1']);
+  lab.cable(['Phone2', 'Switch'], ['SW1', 'FastEthernet0/2']);
+  lab.cable(['PC1', 'FastEthernet0'], ['Phone1', 'PC']);
+  lab.note(
+    'vlans',
+    -40,
+    232,
+    'SW1’s phone ports are in data VLAN 10 with voice VLAN 150. Each phone learns VLAN 150 by CDP and tags its own frames; PC1’s frames pass through Phone1 untagged.',
+  );
+  lab.note(
+    'cme',
+    40,
+    40,
+    'R1 runs CME. The voice pool’s option 150 points the phones at 192.168.150.1, where they register, and auto assign gives them 1001 and 1002.',
+  );
+  return lab.topology;
+}
+
 export const BUILDERS: Record<string, () => Topology> = {
   'wlc-lightweight-aps': wlcLightweightAps,
   'smart-home': smartHome,
@@ -1434,4 +1505,5 @@ export const BUILDERS: Record<string, () => Topology> = {
   'home-wireless': homeWireless,
   'vtp-server-clients': vtpServerClients,
   'hsrp-gateway': hsrpGateway,
+  'voice-cme': voiceCme,
 };

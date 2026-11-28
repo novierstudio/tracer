@@ -58,6 +58,7 @@ export type SimQueries = {
       | 'layer2Status'
       | 'standbyStatus'
       | 'ntpStatus'
+      | 'cmeStatus'
   ]: Remote<SimAPI[K]>;
 };
 
@@ -104,6 +105,7 @@ export function engineSource(sim: SimLink, device: DeviceId, remote?: RemoteHook
     sessions: async () => remote?.sessions(device),
     layer2: () => sim.layer2Status(device).then(valueOf),
     standby: () => sim.standbyStatus(device).then(valueOf),
+    cme: () => sim.cmeStatus(device).then(valueOf),
   };
 }
 

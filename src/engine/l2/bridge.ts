@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { MacAddress, PortId } from '@/model';
 import { bridgedPorts } from '@/model/wireless';
 import type { ModuleContext, SimModule } from '../module';
@@ -10,7 +11,7 @@ const isGroup = (mac: MacAddress) => (parseInt(mac.slice(0, 2), 16) & 1) === 1;
 
 /** The MACs the device answers to itself, as a home router's LAN does: never bridged. */
 const ownMacs = (ctx: ModuleContext<BridgeState>) =>
-  ctx.device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac]));
+  ctx.device.ports.flatMap((port) => (!hasMac(port) ? [] : [port.mac]));
 
 /**
  * A learning bridge with no spanning tree, as in an access point and a home router's built-in

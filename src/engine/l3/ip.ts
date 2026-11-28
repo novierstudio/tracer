@@ -36,6 +36,7 @@ import { originate, reportError, transmit } from './output';
 import { bootNtp, onNtpTimer, reconcileNtp } from './ntp';
 import { apBroadcasts, bootCapwap, onCapwapTimer, reconcileController } from './capwap';
 import { bootIot, onIotTimer, reconcileThing } from './iot';
+import { bootPhone, onPhoneCdp, onPhoneTimer, onRtpTimer } from './phone';
 import { finishPing, onPingAnswer, onPingTimer } from './ping';
 import { nextHop } from './routes';
 import { onConsoleMessage, onSyslogTimer } from './syslog';
@@ -60,7 +61,7 @@ export function stopProbe(ctx: IpContext, id: number) {
   else if (probe?.kind === 'trace') finishTrace(ctx, probe);
 }
 
-/** An application's timer: `tftp:<port>`, `ntp` or `syslog`. */
+/** An application's timer: `tftp:<port>`, `ntp`, `syslog`, or a phone's `sccp` and `rtp`. */
 function onAppTimer(ctx: IpContext, name: string) {
   const [app, value] = name.split(':');
   if (app === 'tftp') onTftpTimer(ctx, Number(value));
@@ -68,6 +69,8 @@ function onAppTimer(ctx: IpContext, name: string) {
   else if (app === 'syslog') onSyslogTimer(ctx);
   else if (app === 'capwap') onCapwapTimer(ctx);
   else if (app === 'iot') onIotTimer(ctx);
+  else if (app === 'sccp') onPhoneTimer(ctx);
+  else if (app === 'rtp') onRtpTimer(ctx);
 }
 
 /** A packet for this device, by what it carries. `arrival` is absent for one it sent itself. */
@@ -174,6 +177,7 @@ export const ipModule: SimModule<IpState> = {
     bootNtp(ctx);
     bootCapwap(ctx);
     bootIot(ctx);
+    bootPhone(ctx);
     return {
       arp: new Map(),
       resolving: new Map(),
@@ -199,6 +203,11 @@ export const ipModule: SimModule<IpState> = {
         return;
       }
       case 'ethernet': {
+        // A phone reads the switch's CDP for its voice VLAN; discovery runs in a module of its own.
+        if (frame.payload.kind === 'cdp') {
+          if (ctx.device.kind === 'ipPhone') onPhoneCdp(ctx, frame.payload);
+          return;
+        }
         if (takeDhcpReply(ctx, port, frame)) return;
         // A LAN interface takes frames of its VLAN for its own MAC or broadcast.
         const iface = lanInterfaceFor(ctx, interfacesOf(ctx), port, frame);

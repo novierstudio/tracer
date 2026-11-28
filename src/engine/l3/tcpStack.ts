@@ -1,6 +1,7 @@
 import type { Ipv4Address } from '@/model';
 import { ms } from '../core/time';
 import { byteLength, httpText } from '../http';
+import { sccpLength } from '../voice';
 import { LIMITED_BROADCAST, UNSPECIFIED_ADDRESS, type Ipv4Packet } from '../pdu';
 import { TCP_WINDOW, type TcpFlags, type TcpPayload, type TcpSegment } from '../tcp';
 import {
@@ -56,6 +57,8 @@ function dataLength(payload: TcpPayload | undefined): number {
       return byteLength(payload.text) + 2;
     case 'ftp-data':
       return byteLength(payload.text);
+    case 'sccp':
+      return sccpLength(payload);
   }
 }
 

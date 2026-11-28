@@ -98,7 +98,7 @@ function excludedCommands() {
 function addressListCommands(
   path: readonly ReturnType<typeof keyword>[],
   addressHelp: string,
-  field: 'defaultRouters' | 'dnsServers' | 'option43',
+  field: 'defaultRouters' | 'dnsServers' | 'option43' | 'tftpServers',
 ) {
   const params: Param<string, Ipv4Address>[] = Array.from(
     { length: MAX_DHCP_OPTION_ADDRESSES },
@@ -254,6 +254,16 @@ export const dhcpCommands = [
     ],
     "Controller's IP address",
     'option43',
+  ),
+  // Option 150: the TFTP servers an IP phone registers with.
+  ...addressListCommands(
+    [
+      keyword('option', 'Raw DHCP options'),
+      keyword('150', 'DHCP option code'),
+      keyword('ip', 'Data is one or more IP addresses'),
+    ],
+    'Server IP address',
+    'tftpServers',
   ),
   ...leaseCommands(),
 ];

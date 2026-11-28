@@ -30,6 +30,7 @@ export const CABLE_CHOICES = [
   'coaxial',
   'serial',
   'console',
+  'phone',
 ] as const;
 export type CableChoice = (typeof CABLE_CHOICES)[number];
 
@@ -41,6 +42,7 @@ export const CABLE_LABELS: Record<CableChoice, string> = {
   coaxial: 'Coaxial',
   serial: 'Serial',
   console: 'Console',
+  phone: 'Phone',
 };
 
 export type { Medium };
@@ -77,6 +79,7 @@ const SHORT_PREFIX: Record<PortKind, [long: string, short: string]> = {
   gigabitEthernet: ['GigabitEthernet', 'Gi'],
   serial: ['Serial', 'Se'],
   wireless: ['Wireless', 'Wl'],
+  phone: ['Phone', 'Phone'],
 };
 
 /** `GigabitEthernet0/1` is `Gi0/1`, as IOS abbreviates it. */
@@ -213,6 +216,7 @@ const MEDIUM_DEFAULT_CABLE: Record<Medium, Cable> = {
   console: 'console',
   // No cable fits a radio; one that tries reads as a copper cable that does not fit.
   wireless: 'straight',
+  phone: 'phone',
 };
 
 const MEDIUM_CABLE: Record<Medium, string> = {
@@ -222,6 +226,7 @@ const MEDIUM_CABLE: Record<Medium, string> = {
   serial: 'a serial',
   console: 'a console',
   wireless: 'no',
+  phone: 'a phone',
 };
 
 /** The medium of the port at `endpoint`, or of its kind when the port is gone. */

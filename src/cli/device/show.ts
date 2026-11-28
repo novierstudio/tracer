@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import {
   carriesVlan,
   isSwitched,
@@ -29,6 +30,7 @@ import {
   type SwitchedInterface,
   type VlanId,
   type VlanRange,
+  type RouterConfig,
 } from '../../model';
 import { encodeType7 } from '../passwords';
 import type { IosDevice } from './context';
@@ -170,6 +172,9 @@ function switchportLines(switchport: Switchport, modeAccess: boolean | undefined
   }
   if (switchport.mode === 'trunk') lines.push(' switchport mode trunk');
   else if (modeAccess) lines.push(' switchport mode access');
+  if (switchport.voiceVlan !== undefined) {
+    lines.push(` switchport voice vlan ${switchport.voiceVlan}`);
+  }
   return lines;
 }
 
@@ -352,6 +357,7 @@ function dhcpLines({ excluded, pools }: DhcpServerConfig): string[] {
     if (pool.defaultRouters) out.push(` default-router ${pool.defaultRouters.join(' ')}`);
     if (pool.dnsServers) out.push(` dns-server ${pool.dnsServers.join(' ')}`);
     if (pool.option43) out.push(` option 43 ip ${pool.option43.join(' ')}`);
+    if (pool.tftpServers) out.push(` option 150 ip ${pool.tftpServers.join(' ')}`);
     if (pool.lease !== undefined) out.push(leaseLine(pool.lease));
     out.push('!');
   }
@@ -413,6 +419,43 @@ function bannerLines(text: string): string[] {
   return `banner motd ^C${text}^C`.split('\n');
 }
 
+/** CME's blocks, as IOS lists them before the lines: telephony-service, ephone-dns, ephones. */
+function telephonyLines({ telephony, ephoneDns, ephones }: RouterConfig): string[] {
+  const out: string[] = [];
+  if (telephony) {
+    out.push('telephony-service');
+    if (telephony.maxEphones !== undefined) out.push(` max-ephones ${telephony.maxEphones}`);
+    if (telephony.maxDn !== undefined) out.push(` max-dn ${telephony.maxDn}`);
+    if (telephony.sourceAddress) {
+      const { address, port } = telephony.sourceAddress;
+      out.push(` ip source-address ${address} port ${port}`);
+    }
+    if (telephony.autoAssign) {
+      out.push(` auto assign ${telephony.autoAssign.first} to ${telephony.autoAssign.last}`);
+    }
+    out.push('!');
+  }
+  for (const [tag, dn] of byTag(ephoneDns)) {
+    out.push(`ephone-dn ${tag}`, ...(dn.number ? [` number ${dn.number}`] : []), '!');
+  }
+  for (const [tag, ephone] of byTag(ephones)) {
+    out.push(`ephone ${tag}`, ' device-security-mode none');
+    if (ephone.mac) out.push(` mac-address ${ciscoMac(ephone.mac).toUpperCase()}`);
+    if (ephone.type) out.push(` type ${ephone.type}`);
+    if (ephone.buttons.length > 0) {
+      out.push(` button ${ephone.buttons.map(({ button, dn }) => `${button}:${dn}`).join(' ')}`);
+    }
+    out.push('!');
+  }
+  return out;
+}
+
+/** A record of ephones or ephone-dns, in tag order. */
+export const byTag = <T>(records: Readonly<Record<string, T>> | undefined): [number, T][] =>
+  Object.entries(records ?? {})
+    .map(([tag, value]): [number, T] => [Number(tag), value])
+    .sort(([a], [b]) => a - b);
+
 /** The running-config, from the first `!` to `end`. Replaying it on a blank device rebuilds the config. */
 export function runningConfig(device: IosDevice): string[] {
   const { config } = device;
@@ -464,6 +507,7 @@ export function runningConfig(device: IosDevice): string[] {
   const discovery = discoveryGlobalLines(config);
   if (discovery.length > 0) out.push(...discovery, '!');
   if (config.bannerMotd !== undefined) out.push(...bannerLines(config.bannerMotd), '!');
+  if (device.kind === 'router') out.push(...telephonyLines(device.config));
   out.push('line con 0', ...lineBody(device, config.lines.console), '!');
   if (device.kind === 'router')
     out.push('line aux 0', ...lineBody(device, device.config.lines.aux), '!');
@@ -498,6 +542,7 @@ const PORT_LABEL: Record<Port['kind'], [singular: string, plural: string]> = {
   gigabitEthernet: ['Gigabit Ethernet interface', 'Gigabit Ethernet interfaces'],
   serial: ['Serial interface', 'Serial interfaces'],
   wireless: ['Wireless interface', 'Wireless interfaces'],
+  phone: ['Voice port', 'Voice ports'],
 };
 
 export function showVersion(device: IosDevice): string[] {
@@ -612,9 +657,9 @@ export function ciscoMac(mac: string): string {
 function interfaceDetail(device: IosDevice, entry: InterfaceEntry, ports?: PortStates): string[] {
   const hardware = HARDWARE[typeOf(entry.id)];
   const [state, protocol] = interfaceStatus(device, entry, ports);
-  const macs = device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac]));
+  const macs = device.ports.flatMap((port) => (!hasMac(port) ? [] : [port.mac]));
   // A VLAN interface answers with the switch's first Ethernet MAC.
-  const mac = entry.port ? (entry.port.kind === 'serial' ? undefined : entry.port.mac) : macs[0];
+  const mac = entry.port ? (!hasMac(entry.port) ? undefined : entry.port.mac) : macs[0];
   const address =
     mac && hardware.encapsulation === 'ARPA'
       ? `, address is ${ciscoMac(mac)} (bia ${ciscoMac(mac)})`

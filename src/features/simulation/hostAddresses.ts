@@ -13,7 +13,8 @@ export const hostAddresses = createStore<Partial<Record<DeviceId, HostAddressing
 
 /** A host set to DHCP, a lightweight AP, or a gateway whose uplink is. */
 const isDhcpHost = (device: Device) =>
-  ((device.kind === 'pc' || device.kind === 'server') && device.config.ipv4.mode === 'dhcp') ||
+  ((device.kind === 'pc' || device.kind === 'server' || device.kind === 'ipPhone') &&
+    device.config.ipv4.mode === 'dhcp') ||
   device.kind === 'lightweightAp' ||
   ((device.kind === 'wirelessRouter' || device.kind === 'centralOffice') &&
     device.config.wan.mode === 'dhcp');

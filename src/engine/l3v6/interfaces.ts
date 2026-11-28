@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type {
   Device,
   InterfaceId,
@@ -114,13 +115,12 @@ function routerInterfaces(device: Router, links: Links, state: Ipv6State): Ipv6I
   for (const port of device.ports) {
     const config = device.config.interfaces[port.id];
     if (config && ipv6Enabled(config.ipv6)) {
-      const medium: Ipv6Medium =
-        port.kind === 'serial'
-          ? { kind: 'serial', port: port.id }
-          : { kind: 'ethernet', port: port.id, mac: port.mac };
+      const medium: Ipv6Medium = !hasMac(port)
+        ? { kind: 'serial', port: port.id }
+        : { kind: 'ethernet', port: port.id, mac: port.mac };
       add(routerInterface(device, state, port.id, config.ipv6!, medium, links.portUp(port.id)));
     }
-    if (port.kind === 'serial') continue;
+    if (!hasMac(port)) continue;
     for (const [name, sub] of Object.entries(device.config.subinterfaces)) {
       if (parentPort(name as SubinterfaceId) !== port.id || !ipv6Enabled(sub.ipv6)) continue;
       const { encapsulation } = sub;
@@ -152,7 +152,7 @@ export function ipv6Interfaces(device: Device, links: Links, state: Ipv6State): 
       return routerInterfaces(device, links, state);
     case 'pc':
     case 'server': {
-      const port = device.ports.find((candidate) => candidate.kind !== 'serial');
+      const port = device.ports.find((candidate) => hasMac(candidate));
       if (!port) return [];
       const ipv6 = device.config.ipv6;
       const autoconfig = ipv6?.mode === 'auto';
@@ -178,6 +178,9 @@ export function ipv6Interfaces(device: Device, links: Links, state: Ipv6State): 
     case 'wlc':
     case 'cellTower':
     case 'centralOffice':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;

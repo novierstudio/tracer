@@ -148,7 +148,9 @@ function nodeData(device: Device, used: number): DeviceNodeData {
     hostname: device.config.hostname,
     icon: findDeviceModel(device.model)?.icon ?? KIND_ICONS[device.kind],
     address: address(device),
-    dhcp: (device.kind === 'pc' || device.kind === 'server') && device.config.ipv4.mode === 'dhcp',
+    dhcp:
+      (device.kind === 'pc' || device.kind === 'server' || device.kind === 'ipPhone') &&
+      device.config.ipv4.mode === 'dhcp',
     powered: device.powered,
     freePorts: device.ports.length - used,
     totalPorts: device.ports.length,

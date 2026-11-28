@@ -22,7 +22,13 @@ export type Mode =
   /** `ip access-list standard NAME`. */
   | { readonly kind: 'std-acl-config'; readonly name: string }
   /** `ip access-list extended NAME`. */
-  | { readonly kind: 'ext-acl-config'; readonly name: string };
+  | { readonly kind: 'ext-acl-config'; readonly name: string }
+  /** `telephony-service`. */
+  | { readonly kind: 'telephony-config' }
+  /** `ephone-dn N`. */
+  | { readonly kind: 'ephone-dn-config'; readonly tag: number }
+  /** `ephone N`. */
+  | { readonly kind: 'ephone-config'; readonly tag: number };
 
 export type ModeKind = Mode['kind'];
 export type ModeOf<K extends ModeKind> = Extract<Mode, { kind: K }>;
@@ -58,6 +64,9 @@ const MODES: { readonly [K in ModeKind]: ModeSpec<K> } = {
   'dhcp-config': { suffix: () => '(dhcp-config)#', exit: GLOBAL_CONFIG, config: true },
   'std-acl-config': { suffix: () => '(config-std-nacl)#', exit: GLOBAL_CONFIG, config: true },
   'ext-acl-config': { suffix: () => '(config-ext-nacl)#', exit: GLOBAL_CONFIG, config: true },
+  'telephony-config': { suffix: () => '(config-telephony)#', exit: GLOBAL_CONFIG, config: true },
+  'ephone-dn-config': { suffix: () => '(config-ephone-dn)#', exit: GLOBAL_CONFIG, config: true },
+  'ephone-config': { suffix: () => '(config-ephone)#', exit: GLOBAL_CONFIG, config: true },
 };
 
 export function prompt(hostname: string, mode: Mode): string {

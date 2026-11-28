@@ -1,4 +1,5 @@
 // No runtime imports: the simulation worker uses these, and must not pull in zod.
+import { hasMac } from './cabling';
 import type { Ipv6InterfaceConfig, Port } from './topology';
 import type { Ipv4Address, MacAddress } from './values';
 
@@ -228,8 +229,8 @@ export const ipv6Enabled = (config: Ipv6InterfaceConfig | undefined): boolean =>
  */
 export function eui64Mac(ports: readonly Port[], port?: string): MacAddress | undefined {
   const own = ports.find((candidate) => candidate.id === port);
-  if (own && own.kind !== 'serial') return own.mac;
-  for (const candidate of ports) if (candidate.kind !== 'serial') return candidate.mac;
+  if (own && hasMac(own)) return own.mac;
+  for (const candidate of ports) if (hasMac(candidate)) return candidate.mac;
   return undefined;
 }
 

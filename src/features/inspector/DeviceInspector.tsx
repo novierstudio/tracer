@@ -19,9 +19,11 @@ import { HostAddressForm } from './HostAddressForm';
 import { HostIpv6Form } from './HostIpv6Form';
 import { HostnameField } from './HostnameField';
 import { InterfacesTab } from './InterfacesTab';
-import { PhysicalTab } from './PhysicalTab';
+import { PhoneGui } from './PhoneGui';
+import { PhysicalTab, PowerAdapterSection } from './PhysicalTab';
 import { ServicesTab } from './ServicesTab';
 import { IotThingTab } from './IotThingTab';
+import { SnifferGui } from './SnifferGui';
 import { WirelessConfigTab } from './WirelessConfigTab';
 import { LapStatusTab, WlcConfigTab } from './WlcConfigTab';
 import { formatCidr } from './ipv4';
@@ -55,25 +57,43 @@ type Props = {
 };
 
 /**
- * Routers and switches get an IOS CLI; end hosts get a desktop, as in the UI/UX doc. An IoT thing
- * is a host with no desktop.
+ * What the last tab holds: routers and switches get an IOS CLI, end hosts a desktop, as in the
+ * UI/UX doc, and a sniffer or a phone its GUI. A hub has none, and an IoT thing is a host with no
+ * desktop.
  */
-const isHost = (device: Device): device is Extract<Device, { kind: 'pc' | 'server' }> =>
-  device.kind === 'server' || (device.kind === 'pc' && !device.config.iot);
-const hasConsole = (device: Device) =>
-  isHost(device) || device.kind === 'router' || device.kind === 'switch';
+const CONSOLE_LABELS = { cli: 'CLI', desktop: 'Desktop', gui: 'GUI' } as const;
+
+function consoleView(device: Device): keyof typeof CONSOLE_LABELS | undefined {
+  switch (device.kind) {
+    case 'router':
+    case 'switch':
+      return 'cli';
+    case 'pc':
+      return device.config.iot ? undefined : 'desktop';
+    case 'server':
+      return 'desktop';
+    case 'sniffer':
+    case 'ipPhone':
+    case 'analogPhone':
+      return 'gui';
+    default:
+      return undefined;
+  }
+}
 
 export function DeviceInspector({ device, topology, tab, onTabChange, focusConsole }: Props) {
   const rows = portRows(topology, device);
-  const host = isHost(device);
+  const view = consoleView(device);
   const model = findDeviceModel(device.model);
   const modular = model?.slots !== undefined;
-  // Only a server has services, a hub has no console and only a modular device has a Physical
-  // tab; a tab kept from another device falls back to Config.
+  // A phone's Physical tab plugs in its power adapter.
+  const physical = modular || device.kind === 'ipPhone';
+  // Only a server has services, a hub has no console and only a modular device or a phone has a
+  // Physical tab; a tab kept from another device falls back to Config.
   const shown =
     (tab === 'services' && device.kind !== 'server') ||
-    (tab === 'console' && !hasConsole(device)) ||
-    (tab === 'physical' && !modular)
+    (tab === 'console' && !view) ||
+    (tab === 'physical' && !physical)
       ? 'config'
       : tab;
   return (
@@ -86,12 +106,10 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
       <TabsList aria-label="Device views" className="shrink-0 border-b border-line px-2 pb-2">
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="interfaces">Interfaces</TabsTrigger>
-        {modular && <TabsTrigger value="physical">Physical</TabsTrigger>}
+        {physical && <TabsTrigger value="physical">Physical</TabsTrigger>}
         <TabsTrigger value="config">Config</TabsTrigger>
         {device.kind === 'server' && <TabsTrigger value="services">Services</TabsTrigger>}
-        {hasConsole(device) && (
-          <TabsTrigger value="console">{host ? 'Desktop' : 'CLI'}</TabsTrigger>
-        )}
+        {view && <TabsTrigger value="console">{CONSOLE_LABELS[view]}</TabsTrigger>}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <TabsContent value="overview">
@@ -100,9 +118,10 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
         <TabsContent value="interfaces" className="pb-3">
           <InterfacesTab device={device} topology={topology} />
         </TabsContent>
-        {model?.slots && (
+        {physical && (
           <TabsContent value="physical">
-            <PhysicalTab device={device} model={model} />
+            {device.kind === 'ipPhone' && <PowerAdapterSection device={device} />}
+            {model?.slots && <PhysicalTab device={device} model={model} />}
           </TabsContent>
         )}
         <TabsContent value="config">
@@ -113,17 +132,55 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
             <ServicesTab key={device.id} device={device} />
           </TabsContent>
         )}
-        {!hasConsole(device) ? null : isHost(device) ? (
-          <TabsContent value="console" className="h-full">
-            <HostDesktop device={device} focusPrompt={focusConsole} />
-          </TabsContent>
-        ) : (
-          <TabsContent value="console" className="h-full pt-2 pr-1 pb-2 pl-3">
-            <DeviceTerminal device={device.id} autoFocus={focusConsole} />
-          </TabsContent>
+        {view && (
+          <ConsoleContent
+            device={device}
+            topology={topology}
+            view={view}
+            focusConsole={focusConsole}
+          />
         )}
       </div>
     </Tabs>
+  );
+}
+
+function ConsoleContent({
+  device,
+  topology,
+  view,
+  focusConsole,
+}: {
+  device: Device;
+  topology: Topology;
+  view: keyof typeof CONSOLE_LABELS;
+  focusConsole: boolean;
+}) {
+  if (device.kind === 'ipPhone' || device.kind === 'analogPhone') {
+    return (
+      <TabsContent value="console">
+        <PhoneGui device={device} topology={topology} />
+      </TabsContent>
+    );
+  }
+  if (device.kind === 'sniffer') {
+    return (
+      <TabsContent value="console">
+        <SnifferGui device={device} />
+      </TabsContent>
+    );
+  }
+  if (view === 'desktop' && (device.kind === 'pc' || device.kind === 'server')) {
+    return (
+      <TabsContent value="console" className="h-full">
+        <HostDesktop device={device} focusPrompt={focusConsole} />
+      </TabsContent>
+    );
+  }
+  return (
+    <TabsContent value="console" className="h-full pt-2 pr-1 pb-2 pl-3">
+      <DeviceTerminal device={device.id} autoFocus={focusConsole} />
+    </TabsContent>
   );
 }
 
@@ -334,6 +391,35 @@ function ConfigTab({ device, rows }: { device: Device; rows: PortRow[] }) {
     device.kind === 'centralOffice'
   ) {
     return <WirelessConfigTab key={device.id} device={device} />;
+  }
+  if (device.kind === 'ipPhone') {
+    return (
+      <>
+        <Section title="IP configuration">
+          <HostAddressForm key={device.id} device={device} />
+        </Section>
+      </>
+    );
+  }
+  if (device.kind === 'analogPhone') {
+    return (
+      <Section title="Analog phone">
+        <p className="text-xs text-fg-2">
+          An analog phone has nothing to configure. Connect its Phone port to a VoIP adapter with a
+          phone cable, and the adapter registers it with the call agent.
+        </p>
+      </Section>
+    );
+  }
+  if (device.kind === 'sniffer') {
+    return (
+      <Section title="Sniffer">
+        <p className="text-xs text-fg-2">
+          A sniffer has nothing to configure. Put it in the middle of a link: it passes every frame
+          between its two ports, and its GUI lists each one it saw.
+        </p>
+      </Section>
+    );
   }
   if (device.kind === 'wlc') return <WlcConfigTab key={device.id} device={device} />;
   if (device.kind === 'lightweightAp') return <LapStatusTab device={device} />;

@@ -1,9 +1,23 @@
 // No runtime imports: the simulation worker uses these, and must not pull in zod.
 import { portOf, type ConsolePortKind } from './remote';
-import type { Cable, DeviceKind, Endpoint, Link, PortId, PortKind, Topology } from './topology';
+import type {
+  Cable,
+  DeviceKind,
+  Endpoint,
+  Link,
+  Port,
+  PortId,
+  PortKind,
+  Topology,
+} from './topology';
 
 /** What a cable is made of, and so which ports it plugs into. */
-export type Medium = 'copper' | 'fiber' | 'coaxial' | 'serial' | 'console' | 'wireless';
+export type Medium = 'copper' | 'fiber' | 'coaxial' | 'serial' | 'console' | 'wireless' | 'phone';
+
+/** A port that sends frames from a MAC address of its own: an Ethernet port or a radio. */
+export type MacPort = Extract<Port, { readonly mac: unknown }>;
+
+export const hasMac = (port: Port): port is MacPort => 'mac' in port;
 
 /** A network port or a console port: anything a cable plugs into, or a radio, which none does. */
 export type JackKind = PortKind | ConsolePortKind;
@@ -16,6 +30,7 @@ const JACK_MEDIUM: Record<JackKind, Medium> = {
   gigabitEthernet: 'copper',
   serial: 'serial',
   wireless: 'wireless',
+  phone: 'phone',
   console: 'console',
   rs232: 'console',
 };
@@ -30,6 +45,7 @@ export const CABLE_MEDIUM: Record<Cable, Medium> = {
   coaxial: 'coaxial',
   serial: 'serial',
   console: 'console',
+  phone: 'phone',
 };
 
 /** The port on a home wireless router that faces the ISP. Its other Ethernet ports are its LAN. */
@@ -57,6 +73,8 @@ export function isMdiX(end: CopperEnd): boolean {
       return end.port !== WAN_PORT;
     case 'centralOffice':
       return end.port !== 'Backbone';
+    case 'sniffer':
+      return true;
     case 'router':
     case 'pc':
     case 'server':
@@ -64,6 +82,8 @@ export function isMdiX(end: CopperEnd): boolean {
     case 'lightweightAp':
     case 'wlc':
     case 'cellTower':
+    case 'ipPhone':
+    case 'analogPhone':
       return false;
     default: {
       const exhaustive: never = end.kind;
@@ -98,7 +118,9 @@ export type CableEnd = { readonly device: DeviceKind; readonly id: PortId; reado
 export function autoCable(a: CableEnd, b: CableEnd): Cable | undefined {
   const medium = portMedium(a.port);
   if (medium !== portMedium(b.port)) return undefined;
-  if (medium === 'serial' || medium === 'fiber' || medium === 'coaxial') return medium;
+  if (medium === 'serial' || medium === 'fiber' || medium === 'coaxial' || medium === 'phone') {
+    return medium;
+  }
   if (medium === 'console') return a.port.kind === b.port.kind ? undefined : 'console';
   return copperCable(
     { kind: a.device, port: a.id, portKind: a.port.kind },

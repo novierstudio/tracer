@@ -152,6 +152,7 @@ function grant(pool: Pool, serverId: Ipv4Address): DhcpGrant {
     routers: pool.defaultRouters ?? [],
     dnsServers: pool.dnsServers ?? [],
     ...(pool.option43 && { controllers: pool.option43 }),
+    ...(pool.tftpServers && { tftpServers: pool.tftpServers }),
   };
 }
 

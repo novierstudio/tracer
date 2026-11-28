@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AnnotationId, DeviceId, LinkId } from './ids';
 import { CABLE_MEDIUM, portMedium, type JackKind } from './cabling';
 import { consolePortOf, portOf } from './remote';
+import { MAX_DNS, MAX_EPHONES } from './telephony';
 import {
   Hostname,
   Ipv4Address,
@@ -29,13 +30,15 @@ export type Point = z.infer<typeof Point>;
  * router's `Internet`, `Ethernet 1` and `Wireless`, and a host's radio `Wireless0`; Tracer drops
  * the spaces. A lightweight AP's radios are `Dot11Radio0` and `Dot11Radio1`, a cell tower's and a
  * phone's 3G/4G radios `Cell0` and `Cell1`, and a central office server's ports `Backbone` and
- * `Coaxial0` to `Coaxial5`.
+ * `Coaxial0` to `Coaxial5`. An IP phone's are `Switch` and `PC`, and a VoIP adapter's `Ethernet`
+ * and `Phone`.
  */
 const PORT_NAMES = {
-  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet\d+|Internet|Backbone|Coaxial\d+`,
+  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet\d*|Internet|Backbone|Coaxial\d+|Switch|PC`,
   gigabitEthernet: String.raw`GigabitEthernet\d+(?:/\d+)*`,
   serial: String.raw`Serial\d+(?:/\d+)*`,
   wireless: String.raw`Wireless\d*|Port\d+|Dot11Radio\d+|Cell\d+`,
+  phone: String.raw`Phone\d*`,
 } as const;
 
 const PORT_NAME_PATTERNS = Object.fromEntries(
@@ -131,6 +134,8 @@ export const Port = z.discriminatedUnion('kind', [
     /** A 3G/4G radio, a phone's or a cell tower's, in place of Wi-Fi. */
     cellular: z.literal(true).optional(),
   }),
+  /** An RJ-11 jack for an analog phone line. It takes a phone cable and carries no frames. */
+  z.object({ kind: z.literal('phone'), id: PortId }),
 ]);
 export type Port = z.infer<typeof Port>;
 export type PortKind = Port['kind'];
@@ -286,6 +291,12 @@ export type VlanRange = z.infer<typeof VlanRange>;
  */
 const allowedVlans = z.array(VlanRange).optional();
 
+/**
+ * `switchport voice vlan`: an access port also carries this VLAN, tagged, for an IP phone, which
+ * learns it by CDP. A trunk keeps it for when the port goes back to access.
+ */
+const voiceVlan = VlanId.optional();
+
 /** Each mode also keeps the other mode's VLAN settings, as IOS does, so switching back restores them. */
 export const Switchport = z.discriminatedUnion('mode', [
   z.object({
@@ -293,12 +304,14 @@ export const Switchport = z.discriminatedUnion('mode', [
     vlan: VlanId,
     nativeVlan: VlanId.optional(),
     allowedVlans,
+    voiceVlan,
   }),
   z.object({
     mode: z.literal('trunk'),
     nativeVlan: VlanId,
     accessVlan: VlanId.optional(),
     allowedVlans,
+    voiceVlan,
   }),
 ]);
 export type Switchport = z.infer<typeof Switchport>;
@@ -536,6 +549,8 @@ export const DhcpPool = z.object({
   defaultRouters: optionAddresses,
   /** `dns-server`, in order of preference. */
   dnsServers: optionAddresses,
+  /** `option 150 ip`: the TFTP servers an IP phone takes its config from, its call agent's. */
+  tftpServers: optionAddresses,
   /** Absent means DEFAULT_DHCP_LEASE. */
   lease: DhcpLease.optional(),
   /** `option 43 ip`: the wireless LAN controllers a lightweight AP that leases here joins. */
@@ -805,6 +820,48 @@ export const NatConfig = z.object({
 });
 export type NatConfig = z.infer<typeof NatConfig>;
 
+/**
+ * `telephony-service`: Cisco Unified CME, the call agent IP phones register with by SCCP. Absent
+ * limits are 0, so no ephone or directory number registers until they are raised.
+ */
+export const TelephonyService = z.object({
+  maxEphones: z.int().min(1).max(MAX_EPHONES).optional(),
+  maxDn: z.int().min(1).max(MAX_DNS).optional(),
+  /** `ip source-address`: the address and port phones register to. CME runs only with one. */
+  sourceAddress: z.object({ address: Ipv4Address, port: z.int().min(2000).max(9999) }).optional(),
+  /** `auto assign first to last`: a phone that registers takes the first free number in range. */
+  autoAssign: z
+    .object({ first: z.int().min(1).max(MAX_DNS), last: z.int().min(1).max(MAX_DNS) })
+    .optional(),
+});
+export type TelephonyService = z.infer<typeof TelephonyService>;
+
+/** A directory number's extension, such as `1001`. */
+export const PhoneNumber = z.string().regex(/^\d{1,16}$/, 'Invalid number');
+
+/** `ephone-dn N`: a directory number, the line a phone's button rings. */
+export const EphoneDn = z.object({ number: PhoneNumber.optional() });
+export type EphoneDn = z.infer<typeof EphoneDn>;
+
+/** `button 1:2`: the phone's line button 1 is directory number 2. */
+export const EphoneButton = z.object({
+  button: z.int().min(1).max(6),
+  dn: z.int().min(1).max(MAX_DNS),
+});
+export type EphoneButton = z.infer<typeof EphoneButton>;
+
+/** `ephone N`: a phone CME knows by its MAC, and the directory numbers on its buttons. */
+export const Ephone = z.object({
+  mac: MacAddress.optional(),
+  /** `type`, such as 7960. */
+  type: z.string().regex(/^\S+$/).optional(),
+  buttons: z.array(EphoneButton),
+});
+export type Ephone = z.infer<typeof Ephone>;
+
+/** Ephone and ephone-dn tags, such as `1` in `ephone 1`, as record keys. */
+const EphoneTag = z.string().regex(/^[1-9]\d*$/);
+
 export const DEFAULT_ROUTER_HOSTNAME = Hostname.parse('Router');
 export const DEFAULT_SWITCH_HOSTNAME = Hostname.parse('Switch');
 
@@ -892,6 +949,11 @@ export const RouterConfig = z.object({
   ipv6UnicastRouting: z.literal(true).optional(),
   /** `ipv6 route`, in the order entered. Absent means none. */
   ipv6StaticRoutes: z.array(Ipv6StaticRoute).optional(),
+  /** Absent until `telephony-service`. */
+  telephony: TelephonyService.optional(),
+  /** `ephone-dn` and `ephone`, by tag. Absent until the first one. */
+  ephoneDns: z.record(EphoneTag, EphoneDn).optional(),
+  ephones: z.record(EphoneTag, Ephone).optional(),
 });
 export type RouterConfig = z.infer<typeof RouterConfig>;
 
@@ -1245,6 +1307,26 @@ export type CellTowerConfig = z.infer<typeof CellTowerConfig>;
 export const CentralOfficeConfig = WirelessRouterConfig.omit({ radio: true });
 export type CentralOfficeConfig = z.infer<typeof CentralOfficeConfig>;
 
+/**
+ * An IP phone or a VoIP adapter: a host that takes its address by DHCP and registers with a call
+ * agent. It runs only with power, from its adapter or from a PoE switch port.
+ */
+export const IpPhoneConfig = z.object({
+  hostname: Hostname,
+  ipv4: HostIpv4,
+  /** The power adapter is plugged in, as in Packet Tracer's Physical tab. */
+  powerAdapter: z.boolean(),
+});
+export type IpPhoneConfig = z.infer<typeof IpPhoneConfig>;
+
+/** An analog phone: a handset on a phone line. It has nothing to configure but its name. */
+export const AnalogPhoneConfig = z.object({ hostname: Hostname });
+export type AnalogPhoneConfig = z.infer<typeof AnalogPhoneConfig>;
+
+/** A sniffer: it passes frames between its two ports and captures each one. */
+export const SnifferConfig = z.object({ hostname: Hostname });
+export type SnifferConfig = z.infer<typeof SnifferConfig>;
+
 const deviceFields = {
   id: DeviceId,
   model: z.string().min(1),
@@ -1270,6 +1352,9 @@ const DeviceShape = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('wlc'), ...deviceFields, config: WlcConfig }),
   z.object({ kind: z.literal('cellTower'), ...deviceFields, config: CellTowerConfig }),
   z.object({ kind: z.literal('centralOffice'), ...deviceFields, config: CentralOfficeConfig }),
+  z.object({ kind: z.literal('ipPhone'), ...deviceFields, config: IpPhoneConfig }),
+  z.object({ kind: z.literal('analogPhone'), ...deviceFields, config: AnalogPhoneConfig }),
+  z.object({ kind: z.literal('sniffer'), ...deviceFields, config: SnifferConfig }),
 ]);
 export type Device = z.infer<typeof DeviceShape>;
 export type DeviceKind = Device['kind'];
@@ -1286,7 +1371,7 @@ export type Endpoint = z.infer<typeof Endpoint>;
 export const Link = z.discriminatedUnion('cable', [
   z.object({
     id: LinkId,
-    cable: z.enum(['straight', 'crossover', 'fiber', 'coaxial']),
+    cable: z.enum(['straight', 'crossover', 'fiber', 'coaxial', 'phone']),
     a: Endpoint,
     b: Endpoint,
   }),

@@ -74,6 +74,7 @@ function linkTo({ sim, ping, traceroute, openTerminal, tftp }: SimClient): SimLi
     layer2Status: (device) => sim.layer2Status(device),
     standbyStatus: (device) => sim.standbyStatus(device),
     ntpStatus: (device) => sim.ntpStatus(device),
+    cmeStatus: (device) => sim.cmeStatus(device),
     ping,
     traceroute,
     cancel: (handle) => sim.cancel(handle),

@@ -3,10 +3,12 @@ import { serverServices } from '@/model/defaults';
 import type { FileService } from '../module';
 import type { IpContext } from './context';
 import { CAPWAP_IDLE, emptyController, type CapwapAp, type CapwapController } from './capwap';
+import { emptyCme, type CmeState } from './cme';
 import type { FtpClient, FtpServerSession } from './ftp';
 import { emptyIotServer, idleThing, type IotServerState, type IotThing } from './iot';
 import type { MailJob, Pop3Session, SmtpSession } from './mail';
 import type { NtpClient } from './ntp';
+import { emptyPhone, type PhoneState } from './phone';
 import type { TftpTransfer } from './tftp';
 
 /** A mail a server holds in a user's mailbox until a POP3 client takes it. */
@@ -65,6 +67,10 @@ export type AppState = {
   readonly iot: IotThing;
   /** An IoT server's registered things: a Home Gateway's, or a server's with IoT on. */
   readonly iotServer: IotServerState;
+  /** A router's Cisco Unified CME: its registered phones and their calls. */
+  readonly cme: CmeState;
+  /** An IP phone's registration and call. */
+  readonly phone: PhoneState;
 };
 
 export const emptyApps = (): AppState => ({
@@ -84,6 +90,8 @@ export const emptyApps = (): AppState => ({
   wlc: emptyController(),
   iot: idleThing(),
   iotServer: emptyIotServer(),
+  cme: emptyCme(),
+  phone: emptyPhone(),
 });
 
 /** The config's file list for a service, or none on a device that is not a server. */

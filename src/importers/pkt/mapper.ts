@@ -118,11 +118,12 @@ type KindRule = {
   readonly model?: DeviceModelId;
 };
 
-// Each device takes the catalog model of its Packet Tracer model name, such as 2911 or 3650-24PS.
-// A MultiLayerSwitch the catalog lacks is a 3560-24PS, so its `ip routing`, routed ports and static
-// routes replay. A hub, repeater, bridge, access point and home router take its catalog model's
+// Each device takes the catalog model of its Packet Tracer model name, such as 2911, 7960 or
+// Printer-PT. A MultiLayerSwitch the catalog lacks is a 3560-24PS, so its `ip routing`, routed
+// ports and static routes replay. Every device but a router or switch takes its catalog model's
 // ports in order; the file's wireless settings are not read, so the radios ship with factory
-// settings. Types missing here, such as Printer, are skipped.
+// settings. A Pda is PT's smartphone. Types missing here, such as Cloud, are skipped. Types match
+// ignoring case, so IpPhone and IPPhone are the same.
 const DEVICE_KINDS = new Map<string, KindRule>([
   ['Router', { kind: 'router', approximated: false }],
   ['Switch', { kind: 'switch', approximated: false }],
@@ -135,6 +136,16 @@ const DEVICE_KINDS = new Map<string, KindRule>([
   ['Bridge', { kind: 'hub', approximated: true, model: 'bridge-pt' }],
   ['AccessPoint', { kind: 'accessPoint', approximated: true, model: 'access-point' }],
   ['WirelessRouter', { kind: 'wirelessRouter', approximated: true, model: 'wireless-router' }],
+  ['Printer', { kind: 'pc', approximated: false, model: 'printer' }],
+  ['TabletPC', { kind: 'pc', approximated: false, model: 'tablet' }],
+  ['Pda', { kind: 'pc', approximated: false, model: 'smartphone' }],
+  ['TV', { kind: 'pc', approximated: false, model: 'tv' }],
+  ['WiredEndDevice', { kind: 'pc', approximated: false, model: 'wired-end-device' }],
+  ['WirelessEndDevice', { kind: 'pc', approximated: false, model: 'wireless-end-device' }],
+  ['Sniffer', { kind: 'sniffer', approximated: false, model: 'sniffer' }],
+  ['IpPhone', { kind: 'ipPhone', approximated: false, model: 'ip-phone-7960' }],
+  ['HomeVoip', { kind: 'ipPhone', approximated: false, model: 'home-voip' }],
+  ['AnalogPhone', { kind: 'analogPhone', approximated: false, model: 'analog-phone' }],
 ]);
 
 /**
@@ -174,15 +185,18 @@ const PT_THINGS: readonly [RegExp, DeviceModelId][] = [
   [/thing/i, 'iot-thing'],
 ];
 
+const TYPE_RULES = new Map([...DEVICE_KINDS].map(([type, rule]) => [type.toLowerCase(), rule]));
+const typeRule = (type: string) => TYPE_RULES.get(type.toLowerCase());
+
 /** The rule for a device: by its model where Tracer has one, else by its type. */
 function kindRule(pt: PtDevice): KindRule | undefined {
   const named =
     PT_MODELS.get(pt.model) ??
-    (DEVICE_KINDS.has(pt.type)
+    (typeRule(pt.type)
       ? undefined
       : PT_THINGS.find(([pattern]) => pattern.test(pt.model || pt.type))?.[1]);
   const model = named && findDeviceModel(named);
-  return model ? { kind: model.kind, approximated: true, model: named } : DEVICE_KINDS.get(pt.type);
+  return model ? { kind: model.kind, approximated: true, model: named } : typeRule(pt.type);
 }
 
 const KIND_LABEL: Record<DeviceKind, string> = {
@@ -197,6 +211,9 @@ const KIND_LABEL: Record<DeviceKind, string> = {
   wlc: 'Wireless LAN controller',
   cellTower: 'Cell tower',
   centralOffice: 'Central office server',
+  ipPhone: 'IP phone',
+  analogPhone: 'Analog phone',
+  sniffer: 'Sniffer',
 };
 
 // The interface name prefix of each PORT/TYPE.
@@ -230,6 +247,7 @@ const CABLES = new Map<string, Cable>([
   // A console cable is a rollover cable.
   ['eRollOver', 'console'],
   ['eConsole', 'console'],
+  ['ePhone', 'phone'],
 ]);
 
 /** How Packet Tracer names the management ports a console cable plugs into. */
@@ -296,8 +314,8 @@ function mapNetwork(network: PtNetwork, options: MapOptions): PktImport {
     }
 
     const known = CABLES.get(link.cable);
-    const cable =
-      known ?? (from.value.kind === 'serial' && to.value.kind === 'serial' ? 'serial' : 'straight');
+    const both = from.value.kind === to.value.kind ? from.value.kind : undefined;
+    const cable = known ?? (both === 'serial' || both === 'phone' ? both : 'straight');
     const id = ctx.ids.linkId();
     const [a, b] = [from.value.endpoint, to.value.endpoint];
     // Packet Tracer records the DCE end of every serial cable. Without it, end a is DCE.
@@ -348,7 +366,7 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
   const catalog =
     (named?.kind === kind ? named : undefined) ??
     (rule.model ? findDeviceModel(rule.model) : undefined);
-  // A hub's, an access point's and a home router's ports are its catalog model's, in order.
+  // A device other than a router or switch takes its catalog model's ports in order.
   const model = kind === 'router' || kind === 'switch' ? undefined : catalog;
   const listed = model
     ? model.ports.map((port) => port.id)
@@ -371,7 +389,7 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
     }
     const mac = () => macAddress(ptPort, id, portId.data, ctx);
     const port: Port =
-      portKind === 'serial'
+      portKind === 'serial' || portKind === 'phone'
         ? { kind: portKind, id: portId.data }
         : portKind === 'wireless'
           ? {
@@ -478,6 +496,17 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       break;
     case 'centralOffice':
       device = { ...fields, kind, config: { ...DEFAULT_CENTRAL_OFFICE, hostname } };
+      break;
+    case 'ipPhone':
+      device = {
+        ...fields,
+        kind,
+        config: { hostname, ipv4: { mode: 'dhcp' }, powerAdapter: true },
+      };
+      break;
+    case 'analogPhone':
+    case 'sniffer':
+      device = { ...fields, kind, config: { hostname } };
       break;
     default: {
       const exhaustive: never = kind;

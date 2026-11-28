@@ -12,7 +12,10 @@ import {
   type SyslogMessage,
   type TftpMessage,
 } from '@/engine/apps';
+import { RTP_PORT } from '@/engine/voice';
+import { SCCP_PORT } from '@/model/telephony';
 import { formatSeconds, hex, u16, u32, type Part } from './encode';
+import { describeRtp, describeSccp, rtpParts, sccpParts } from './voice';
 
 /** Dissectors for the server services: TFTP, NTP and syslog over UDP, FTP, SMTP and POP3 over TCP. */
 
@@ -28,6 +31,8 @@ export const APP_PORT_NAMES: Record<number, string> = {
   [APP_PORT.pop3]: 'POP3',
   [APP_PORT.capwap]: 'CAPWAP',
   [APP_PORT.iot]: 'IoT',
+  [SCCP_PORT]: 'SCCP',
+  [RTP_PORT]: 'RTP',
 };
 
 /** Each service's name as the inspector shows it. */
@@ -41,6 +46,8 @@ export const APP_NAMES: Record<AppPayload['kind'], string> = {
   pop3: 'POP3',
   capwap: 'CAPWAP',
   iot: 'IoT',
+  sccp: 'SCCP',
+  rtp: 'RTP',
 };
 
 const CAPWAP_NAMES: Record<CapwapMessage['type'], string> = {
@@ -254,6 +261,10 @@ export function describeApp(payload: AppPayload): string {
       return `CAPWAP ${CAPWAP_NAMES[payload.type]}`;
     case 'iot':
       return describeIot(payload);
+    case 'sccp':
+      return describeSccp(payload);
+    case 'rtp':
+      return describeRtp(payload);
   }
 }
 
@@ -490,5 +501,9 @@ export function appParts(payload: AppPayload): Part[] {
           bytes: utf8(payload.text),
         },
       ];
+    case 'sccp':
+      return sccpParts(payload);
+    case 'rtp':
+      return rtpParts(payload);
   }
 }

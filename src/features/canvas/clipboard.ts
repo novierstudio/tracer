@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import { nextHostname } from '@/devices/create';
 import type {
   Annotation,
@@ -75,7 +76,7 @@ export function pasteElements(
   const names = Object.values(topology.devices).map((device) => device.config.hostname);
   const macs = new Set<MacAddress>(
     Object.values(topology.devices).flatMap((device) =>
-      device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac])),
+      device.ports.flatMap((port) => (!hasMac(port) ? [] : [port.mac])),
     ),
   );
   const newIds = new Set<string>();
@@ -88,7 +89,7 @@ export function pasteElements(
     const hostname = nextHostname(stem(device), names);
     names.push(hostname);
     const ports = device.ports.map((port): Port => {
-      if (port.kind === 'serial') return port;
+      if (!hasMac(port)) return port;
       const mac = fresh(ids.macAddress, (c) => macs.has(c));
       macs.add(mac);
       return { ...port, mac };

@@ -7,6 +7,7 @@ import { hsrpModule } from './l3/hsrp';
 import { ipModule } from './l3/ip';
 import { ipv6Module } from './l3v6/ipv6';
 import type { Stacks } from './module';
+import { snifferModule } from './sniffer';
 import { eigrpModule } from './routing/eigrp/eigrp';
 import { ospfModule } from './routing/ospf/ospf';
 import { ripModule } from './routing/rip';
@@ -35,4 +36,7 @@ export const STACKS: Stacks = {
   lightweightAp: [bridgeModule, ipModule],
   wlc: [ipModule],
   cellTower: [bridgeModule],
+  ipPhone: [bridgeModule, ipModule],
+  analogPhone: [],
+  sniffer: [snifferModule],
 };

@@ -189,6 +189,7 @@ const PORT_PREFIX: Record<PortKind, string> = {
   gigabitEthernet: 'GigabitEthernet',
   serial: 'Serial',
   wireless: 'Wireless',
+  phone: 'Phone',
 };
 
 /** The ports `module` gives a device in `slot`. */

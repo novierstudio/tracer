@@ -70,7 +70,11 @@ export function showVlanBrief(device: SwitchDevice): readonly string[] {
   const ports = switchports(device);
   for (const id of vlanIds(device)) {
     const members = ports
-      .filter(([, switchport]) => switchport.mode === 'access' && switchport.vlan === id)
+      // A port with a voice VLAN shows in it as well as in its access VLAN, as IOS lists it.
+      .filter(
+        ([, switchport]) =>
+          switchport.mode === 'access' && (switchport.vlan === id || switchport.voiceVlan === id),
+      )
       .map(([port]) => shortInterfaceName(port.id));
     const rows: string[] = [];
     for (let i = 0; i < members.length; i += PORTS_PER_ROW) {
@@ -165,7 +169,7 @@ export function showInterfacesSwitchport(
         `Negotiation of Trunking: ${trunk ? 'On' : 'Off'}`,
         `Access Mode VLAN: ${vlanLabel(device, access ?? (1 as VlanId))}`,
         `Trunking Native Mode VLAN: ${vlanLabel(device, native)}`,
-        'Voice VLAN: none',
+        `Voice VLAN: ${switchport.voiceVlan === undefined ? 'none' : vlanLabel(device, switchport.voiceVlan)}`,
         `Trunking VLANs Enabled: ${allowed ? formatVlans(allowed) : 'ALL'}`,
         'Pruning VLANs Enabled: 2-1001',
         'Protected: false',

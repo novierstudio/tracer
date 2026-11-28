@@ -31,7 +31,9 @@ import {
 } from './mail';
 import { onCapwapMessage } from './capwap';
 import { onIotMessage } from './iot';
+import { cmeListening, onCmeMessage, onCmeSessionEnded } from './cme';
 import { onNtpMessage } from './ntp';
+import { onPhoneConnected, onPhoneMessage, onPhoneSessionEnded, onRtp } from './phone';
 import { onSyslogMessage } from './syslog';
 import type { TcpAbort } from './tcpStack';
 import { onTftpRequest, onTftpTransfer, stopTftp } from './tftp';
@@ -53,12 +55,19 @@ export function appListening(ctx: IpContext, port: number): AppOwner | undefined
   if (ftp === 'control') return { kind: 'app', app: 'ftp-server', id: 0 };
   const mail = mailListening(ctx, port);
   if (mail) return { kind: 'app', app: mail === 'smtp' ? 'smtp-server' : 'pop3-server', id: 0 };
+  if (cmeListening(ctx, port)) return { kind: 'app', app: 'sccp-server', id: 0 };
   return undefined;
 }
 
-/** An FTP control connection waits on its user, however long they take to type. */
+/**
+ * An FTP control connection waits on its user, however long they take to type, and a phone stays
+ * registered with CME between calls.
+ */
 export const appIdles = (owner: AppOwner) =>
-  owner.app === 'ftp-server' || owner.app === 'ftp-client';
+  owner.app === 'ftp-server' ||
+  owner.app === 'ftp-client' ||
+  owner.app === 'sccp-server' ||
+  owner.app === 'sccp-client';
 
 /** A connection to one of this device's applications finished its handshake. */
 export function appAccepted(ctx: IpContext, owner: AppOwner, connection: TcpConnection) {
@@ -79,6 +88,7 @@ export function appAccepted(ctx: IpContext, owner: AppOwner, connection: TcpConn
 /** A connection a client application opened is up. */
 export function appOpened(ctx: IpContext, owner: AppOwner, connection: TcpConnection) {
   if (owner.app === 'ftp-data-client') onFtpDataOpened(ctx, owner.id, connection);
+  else if (owner.app === 'sccp-client') onPhoneConnected(ctx);
 }
 
 export function appReceived(
@@ -102,6 +112,12 @@ export function appReceived(
       return onPop3Command(ctx, connection, payload);
     case 'mail-client':
       return onMailReply(ctx, owner.id, connection, payload);
+    case 'sccp-server':
+      if (payload.kind === 'sccp') onCmeMessage(ctx, connection, payload);
+      return;
+    case 'sccp-client':
+      if (payload.kind === 'sccp') onPhoneMessage(ctx, payload);
+      return;
   }
 }
 
@@ -117,6 +133,10 @@ export function appClosed(ctx: IpContext, owner: AppOwner, connection: TcpConnec
       return onMailSessionEnded(ctx, connection);
     case 'mail-client':
       return onMailClosed(ctx, owner.id);
+    case 'sccp-server':
+      return onCmeSessionEnded(ctx, connection);
+    case 'sccp-client':
+      return onPhoneSessionEnded(ctx);
     default:
       return;
   }
@@ -141,6 +161,10 @@ export function appAborted(
       return onMailSessionEnded(ctx, connection);
     case 'mail-client':
       return onMailAborted(ctx, owner.id, why);
+    case 'sccp-server':
+      return onCmeSessionEnded(ctx, connection);
+    case 'sccp-client':
+      return onPhoneSessionEnded(ctx);
     default:
       return;
   }
@@ -167,6 +191,9 @@ export function deliverAppUdp(ctx: IpContext, packet: Ipv4Packet, datagram: UdpD
       return true;
     case 'iot':
       onIotMessage(ctx, packet, datagram);
+      return true;
+    case 'rtp':
+      onRtp(ctx, packet, datagram);
       return true;
     default:
       return false;

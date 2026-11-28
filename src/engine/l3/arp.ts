@@ -28,6 +28,9 @@ export const ARP_TIMEOUT: Record<DeviceKind, SimDuration> = {
   hub: ms(0),
   accessPoint: ms(0),
   cellTower: ms(0),
+  ipPhone: ms(2 * 60_000),
+  analogPhone: ms(0),
+  sniffer: ms(0),
 };
 
 /** A request unanswered for this long is sent again, up to ARP_TRIES requests in all. */

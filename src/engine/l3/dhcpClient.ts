@@ -21,6 +21,8 @@ export type Lease = {
   readonly dns: readonly Ipv4Address[];
   /** The wireless LAN controllers option 43 named, which a lightweight AP joins. */
   readonly controllers?: readonly Ipv4Address[];
+  /** Option 150's TFTP servers, where an IP phone finds its call agent. */
+  readonly tftpServers?: readonly Ipv4Address[];
   /** The server that granted it, which renewals and the release go to. */
   readonly server: Ipv4Address;
   /**
@@ -155,10 +157,13 @@ function send(
   message: DhcpMessage,
   { src = UNSPECIFIED_ADDRESS, dst = LIMITED_BROADCAST, dstMac = BROADCAST_MAC } = {},
 ) {
+  // A phone in a voice VLAN tags its frames, DHCP's included.
+  const voiceVlan = ctx.state.apps.phone.voiceVlan;
   const frame: EthernetFrame = {
     kind: 'ethernet',
     dst: dstMac,
     src: port.mac,
+    ...(voiceVlan !== undefined && { tag: { vlan: voiceVlan } }),
     payload: {
       kind: 'ipv4',
       src,
@@ -229,12 +234,14 @@ function request(ctx: IpContext, offer: Offer, tries: number, fallback: Ipv4Cidr
 }
 
 function bind(ctx: IpContext, ack: Ack, via: MacAddress) {
-  const { yiaddr, subnetMask, routers, dnsServers, serverId, leaseTime, controllers } = ack;
+  const { yiaddr, subnetMask, routers, dnsServers, serverId, leaseTime, controllers, tftpServers } =
+    ack;
   const lease: Lease = {
     address: { address: yiaddr, prefixLength: subnetMask },
     ...(routers[0] && { gateway: routers[0] }),
     dns: dnsServers,
     ...(controllers && { controllers }),
+    ...(tftpServers && { tftpServers }),
     server: serverId,
     via,
     obtainedAt: ctx.now,
@@ -345,7 +352,8 @@ export function dhcpReplyIn(frame: EthernetFrame): DhcpMessage | undefined {
  */
 export function takeDhcpReply(ctx: IpContext, port: PortId, frame: EthernetFrame): boolean {
   const own = clientPort(ctx);
-  if (!own || own.id !== port || frame.tag) return false;
+  // A phone in a voice VLAN takes its replies tagged with it; any other host, untagged.
+  if (!own || own.id !== port || frame.tag?.vlan !== ctx.state.apps.phone.voiceVlan) return false;
   if (frame.dst !== own.mac && frame.dst !== BROADCAST_MAC) return false;
   const message = dhcpReplyIn(frame);
   if (!message) return false;

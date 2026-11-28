@@ -1,3 +1,4 @@
+import { hasMac } from '@/model/cabling';
 import type { FrameEvent, SentFrame } from '@/engine/events';
 import type { Frame } from '@/engine/frame';
 import type { DnsMessage } from '@/engine/dns';
@@ -66,6 +67,8 @@ export type Decision =
   | { kind: 'collision' }
   /** A hub sent it out of every other port that is up, as it does every frame. */
   | { kind: 'repeated'; out: readonly PortId[] }
+  /** A sniffer kept a copy and passed it out of its other port. */
+  | { kind: 'captured'; out: readonly PortId[] }
   | { kind: 'link-test' }
   | { kind: 'spanning-tree'; out: readonly PortId[] }
   /** A device running CDP or LLDP on the port read an advertisement and keeps its sender as a neighbour. */
@@ -328,6 +331,8 @@ export function ownAddresses(device: Device): Ipv4Address[] {
     case 'accessPoint':
     case 'cellTower':
     case 'lightweightAp':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     case 'wlc':
       return device.config.management.mode === 'static' && device.config.management.address
@@ -342,6 +347,7 @@ export function ownAddresses(device: Device): Ipv4Address[] {
     }
     case 'pc':
     case 'server':
+    case 'ipPhone':
       return device.config.ipv4.mode === 'static' && device.config.ipv4.address
         ? [device.config.ipv4.address.address]
         : [];
@@ -361,7 +367,7 @@ export function ownAddresses(device: Device): Ipv4Address[] {
 }
 
 const ownMac = (device: Device, mac: MacAddress) =>
-  device.ports.some((port) => port.kind !== 'serial' && port.mac === mac);
+  device.ports.some((port) => hasMac(port) && port.mac === mac);
 
 /** The HSRP groups configured on the device's interfaces, with each one's version. */
 function hsrpGroups(device: Device): { group: number; version: 1 | 2 }[] {
@@ -639,7 +645,7 @@ function decideIp(
   // A DHCP host's address is not in its config, but a unicast frame for its MAC is for it.
   const leasedHere =
     unicastToMe &&
-    (device.kind === 'pc' || device.kind === 'server') &&
+    (device.kind === 'pc' || device.kind === 'server' || device.kind === 'ipPhone') &&
     device.config.ipv4.mode === 'dhcp';
   const mine = leasedHere || ownAddresses(device).includes(packet.dst);
   for (const { port, frame } of sent) {
@@ -709,7 +715,7 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'server': {
       const { ipv6 } = device.config;
       const linkLocals = device.ports.flatMap((port) =>
-        port.kind === 'serial' ? [] : [linkLocalOf(port.mac)],
+        !hasMac(port) ? [] : [linkLocalOf(port.mac)],
       );
       return ipv6?.mode === 'static' && ipv6.address
         ? [...linkLocals, ipv6.address.address]
@@ -736,6 +742,9 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'wlc':
     case 'cellTower':
     case 'centralOffice':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
   }
 }
@@ -969,6 +978,8 @@ export function decide(event: FrameEvent, device: Device | undefined): Decision 
   const { frame } = event;
   if (device?.kind === 'hub')
     return { kind: 'repeated', out: (event.sent ?? []).map((s) => s.port) };
+  if (device?.kind === 'sniffer')
+    return { kind: 'captured', out: (event.sent ?? []).map((s) => s.port) };
   if (frame.kind === 'hello') return { kind: 'link-test' };
   if (!device) return undefined;
   const sent = event.sent ?? [];
@@ -1347,6 +1358,10 @@ export function describeDecision(decision: Decision, name: string): string {
       return decision.out.length > 0
         ? `${name} is a hub: it repeated the frame out ${list(decision.out)}, reading no address.`
         : `${name} is a hub, but no other port is up, so the frame went nowhere.`;
+    case 'captured':
+      return decision.out.length > 0
+        ? `${name} is a sniffer: it captured the frame and passed it out ${list(decision.out)} unchanged.`
+        : `${name} is a sniffer: it captured the frame, but its other port is down, so it went nowhere.`;
     case 'link-test':
       return `A link test: ${name} only notes that the link works.`;
     case 'spanning-tree':

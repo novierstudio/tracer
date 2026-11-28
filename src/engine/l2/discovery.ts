@@ -1,3 +1,4 @@
+import { hasMac, type MacPort } from '@/model/cabling';
 import type { Device, Ipv4Address, MacAddress, Port, PortId, Switchport, VlanId } from '@/model';
 import {
   DEFAULT_CDP_HOLDTIME,
@@ -93,7 +94,7 @@ function addressOf(device: IosDevice, port: PortId): Ipv4Address | undefined {
   return (own.find(usable) ?? first.find(usable))?.ipv4?.address;
 }
 
-type EthernetPort = Exclude<Port, { kind: 'serial' }>;
+type EthernetPort = MacPort;
 
 /** How each protocol is configured, what it sends and how it reads what it hears. */
 type Protocol<P extends CdpPacket | LldpPacket, T extends Port> = {
@@ -149,11 +150,13 @@ const CDP: Protocol<CdpPacket, Port> = {
       platform: device.model,
       software: IOS_SOFTWARE,
       ...(switchport && { nativeVlan: portVlan(switchport) }),
+      ...(switchport?.mode === 'access' &&
+        switchport.voiceVlan !== undefined && { voiceVlan: switchport.voiceVlan }),
       duplex: device.config.interfaces[port.id]?.duplex ?? 'full',
     };
   },
   frame: (port, payload) =>
-    port.kind === 'serial'
+    !hasMac(port)
       ? { kind: 'hdlc', payload }
       : { kind: 'ethernet', dst: CDP_MAC, src: port.mac, payload },
   read: (frame) =>
@@ -172,7 +175,7 @@ const LLDP: Protocol<LldpPacket, EthernetPort> = {
   id: 'lldp',
   mac: LLDP_MAC,
   state: (ctx) => ctx.state.lldp,
-  accepts: (port): port is EthernetPort => port.kind !== 'serial',
+  accepts: hasMac,
   sends: (device, port) => lldpOn(device, port, 'lldpTransmit'),
   hears: (device, port) => lldpOn(device, port, 'lldpReceive'),
   period: (ctx) => (ctx.settings.routingTimers === 'fast' ? FAST_PERIOD : seconds(LLDP_TIMER)),

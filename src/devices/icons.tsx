@@ -226,6 +226,65 @@ const GLYPHS: Record<DeviceIconName, ReactNode> = {
       <path d="M20 22a6 6 0 0 1 8 0M22.5 25.5a2 2 0 0 1 3 0" stroke={ACCENT} />
     </>
   ),
+  // A box with a sheet coming out of its top.
+  printer: (
+    <>
+      <path d="M16 20v-8h16v8" />
+      <rect x="9" y="20" width="30" height="12" rx="3" />
+      <rect x="16" y="28" width="16" height="9" rx="1" fill={ACCENT} fillOpacity="0.16" />
+      <circle cx="33.5" cy="24.5" r="1.5" fill={ACCENT} stroke="none" />
+    </>
+  ),
+  tablet: (
+    <>
+      <rect x="11" y="9" width="26" height="30" rx="3.5" fill={ACCENT} fillOpacity="0.16" />
+      <path d="M22 35h4" />
+    </>
+  ),
+  smartphone: (
+    <>
+      <rect x="15.5" y="8" width="17" height="32" rx="3.5" fill={ACCENT} fillOpacity="0.16" />
+      <path d="M22 12.5h4M22.5 35.5h3" />
+    </>
+  ),
+  tv: (
+    <>
+      <rect x="7" y="12" width="34" height="21" rx="2.5" fill={ACCENT} fillOpacity="0.16" />
+      <path d="M17 38h14M24 33v5" />
+    </>
+  ),
+  // A desk phone: a handset on a keypad base.
+  'ip-phone': (
+    <>
+      <path d="M11 28 14 16h20l3 12v8H11z" />
+      <path d="M13 12.5c3-2 19-2 22 0" stroke={ACCENT} />
+      <path d="M18 24h2M23 24h2M28 24h2M18 30h2M23 30h2M28 30h2" />
+    </>
+  ),
+  // A small adapter box between an Ethernet jack and a phone line.
+  'voip-adapter': (
+    <>
+      <rect x="10" y="17" width="28" height="15" rx="3" />
+      <path d="M15 24.5h5" />
+      <path d="M28 21.5c2 1.5 2 4.5 0 6M31.5 19.5c3.5 3 3.5 7 0 10" stroke={ACCENT} />
+    </>
+  ),
+  // A handset resting on a rotary base.
+  'analog-phone': (
+    <>
+      <path d="M12 36v-6c0-4 5-7 12-7s12 3 12 7v6z" />
+      <circle cx="24" cy="30" r="3" stroke={ACCENT} />
+      <path d="M10 18c0-4 28-4 28 0l-3 3h-5v-3H18v3h-5z" />
+    </>
+  ),
+  // A magnifier over a pulse: it watches the frames on a link.
+  sniffer: (
+    <>
+      <circle cx="21" cy="21" r="10" />
+      <path d="M28.5 28.5 37 37" />
+      <path d="M14 21.5h3l2-4 3 8 2-4h3" stroke={ACCENT} />
+    </>
+  ),
 };
 
 type DeviceIconProps = Omit<SVGProps<SVGSVGElement>, 'name'> & { name: DeviceIconName };

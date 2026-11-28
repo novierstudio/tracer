@@ -59,6 +59,9 @@ function configuredRoutes(
     case 'wlc':
     case 'cellTower':
     case 'centralOffice':
+    case 'ipPhone':
+    case 'analogPhone':
+    case 'sniffer':
       return [];
     default: {
       const exhaustive: never = device;
