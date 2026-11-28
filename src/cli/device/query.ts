@@ -3,6 +3,7 @@ import type {
   ArpTableEntry,
   DeviceUnavailable,
   DhcpBindingEntry,
+  FrameRelayStatus,
   HsrpGroupStatus,
   Ipv6Status,
   Layer2Status,
@@ -63,6 +64,8 @@ export interface EngineAnswers {
   readonly layer2: Layer2Status;
   /** HSRP groups as they run now, for `show standby`. */
   readonly standby: readonly HsrpGroupStatus[];
+  /** Frame Relay circuits as LMI reports them, for `show frame-relay`. */
+  readonly frameRelay: FrameRelayStatus;
 }
 
 export type EngineQueryKind = keyof EngineAnswers;

@@ -57,6 +57,7 @@ export type SimQueries = {
       | 'ipv6Status'
       | 'layer2Status'
       | 'standbyStatus'
+      | 'frameRelayStatus'
       | 'ntpStatus'
   ]: Remote<SimAPI[K]>;
 };
@@ -104,6 +105,7 @@ export function engineSource(sim: SimLink, device: DeviceId, remote?: RemoteHook
     sessions: async () => remote?.sessions(device),
     layer2: () => sim.layer2Status(device).then(valueOf),
     standby: () => sim.standbyStatus(device).then(valueOf),
+    frameRelay: () => sim.frameRelayStatus(device).then(valueOf),
   };
 }
 

@@ -69,6 +69,7 @@ import {
 } from './etherchannel';
 import { portSecurityCommands } from './portSecurity';
 import { hsrpCommands } from './hsrp';
+import { frameRelayCommands } from './frameRelay';
 import { countVlanChange, isVtpClient, VTP_CLIENT_REFUSAL, vtpCommands } from './vtp';
 import {
   showInterfacesSwitchport,
@@ -859,6 +860,7 @@ export const routerCommands = [
   }),
   ...routeCommands(),
   ...encapsulationCommands(),
+  ...frameRelayCommands,
   ...helperAddressCommands(),
   ...dhcpCommands,
   ...ospfCommands,
