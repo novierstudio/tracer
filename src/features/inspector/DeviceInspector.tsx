@@ -20,6 +20,7 @@ import { HostnameField } from './HostnameField';
 import { InterfacesTab } from './InterfacesTab';
 import { ServicesTab } from './ServicesTab';
 import { WirelessConfigTab } from './WirelessConfigTab';
+import { CloudConfigTab } from './CloudConfigTab';
 import { formatCidr } from './ipv4';
 import { DeviceTile, Facts, Mono, PeerButton, STATE_LABELS, Section, StateDot } from './parts';
 import {
@@ -326,13 +327,7 @@ function ConfigTab({ device, rows }: { device: Device; rows: PortRow[] }) {
       </Section>
     );
   }
-  if (device.kind === 'cloud') {
-    return (
-      <Section title="Cloud">
-        <p className="text-xs text-fg-2">Frame Relay and DSL or cable settings.</p>
-      </Section>
-    );
-  }
+  if (device.kind === 'cloud') return <CloudConfigTab key={device.id} device={device} />;
   return (
     <>
       <Section title="IP configuration">
