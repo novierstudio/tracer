@@ -25,6 +25,7 @@ import {
 } from './topology';
 import { VlanId, type Hostname, type MacAddress } from './values';
 import { DEFAULT_CENTRAL_OFFICE, DEFAULT_HOME_ROUTER, DEFAULT_RADIO } from './wireless';
+import { factoryAsaConfig } from './asa';
 
 export type CommandResult = Result<Topology, TopologyError>;
 
@@ -523,6 +524,22 @@ export function createDevice(
     case 'analogPhone':
     case 'sniffer':
       return { ...fields, kind: spec.kind, config: { ...spec.config, hostname } };
+    case 'firewall':
+      return {
+        ...fields,
+        kind: 'firewall',
+        config: { ...factoryAsaConfig(hostname, ports), ...spec.config, hostname },
+      };
+    case 'cloud':
+      return {
+        ...fields,
+        kind: 'cloud',
+        config: { frameRelay: [], bridges: [], ...spec.config, hostname },
+      };
+    case 'modem':
+      return { ...fields, kind: 'modem', config: { ...spec.config, hostname } };
+    case 'splitter':
+      return { ...fields, kind: 'splitter', config: { ...spec.config, hostname } };
     default: {
       const exhaustive: never = spec;
       return exhaustive;
@@ -589,6 +606,14 @@ function withConfig(device: Device, update: ConfigUpdate): Device | undefined {
       return device.kind === 'analogPhone' ? { ...device, config: update.config } : undefined;
     case 'sniffer':
       return device.kind === 'sniffer' ? { ...device, config: update.config } : undefined;
+    case 'firewall':
+      return device.kind === 'firewall' ? { ...device, config: update.config } : undefined;
+    case 'cloud':
+      return device.kind === 'cloud' ? { ...device, config: update.config } : undefined;
+    case 'modem':
+      return device.kind === 'modem' ? { ...device, config: update.config } : undefined;
+    case 'splitter':
+      return device.kind === 'splitter' ? { ...device, config: update.config } : undefined;
     default: {
       const exhaustive: never = update;
       return exhaustive;

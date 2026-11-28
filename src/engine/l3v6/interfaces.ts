@@ -181,6 +181,10 @@ export function ipv6Interfaces(device: Device, links: Links, state: Ipv6State): 
     case 'ipPhone':
     case 'analogPhone':
     case 'sniffer':
+    case 'firewall':
+    case 'cloud':
+    case 'modem':
+    case 'splitter':
       return [];
     default: {
       const exhaustive: never = device;

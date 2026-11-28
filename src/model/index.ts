@@ -13,3 +13,4 @@ export * from './wireless';
 export * from './hsrp';
 export * from './vtp';
 export * from './iot';
+export * from './asa';

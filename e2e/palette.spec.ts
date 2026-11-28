@@ -14,6 +14,7 @@ test('the device palette lists the catalog by category and filters it', async ({
     'Switches',
     'Hubs',
     'Wireless Devices',
+    'Security',
     'WAN Emulation',
     'End Devices',
     'Home',
@@ -50,6 +51,7 @@ test('the device palette lists the catalog by category and filters it', async ({
   await expect(palette.getByRole('list', { name: 'Hubs' }).getByRole('listitem')).toHaveText([
     /^Hub-PT\s*6× Fa$/,
     /^Repeater-PT\s*2× Fa$/,
+    /^CoAxialSplitter-PT\s*3× Coaxial$/,
   ]);
 
   await palette.getByRole('searchbox', { name: 'Search devices' }).fill('laptop');

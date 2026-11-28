@@ -11,6 +11,7 @@ import type {
   RoutedInterface,
   StandardAclEntry,
 } from '@/model';
+import { asaIos } from '@/model/asa';
 import { homeRouterIos } from '@/model/wireless';
 import { IP_PROTOCOL, type IcmpMessage, type Ipv4Packet, type Ipv4Payload } from '../pdu';
 import type { IpContext } from './context';
@@ -134,6 +135,7 @@ const actionAt = (list: AccessList, index: number | undefined) => {
 export function accessList(device: Device, name: AclName): AccessList | undefined {
   if (device.kind === 'router' || device.kind === 'switch')
     return device.config.accessLists?.[name];
+  if (device.kind === 'firewall') return asaIos(device.config).accessLists[name];
   return device.kind === 'wirelessRouter'
     ? homeRouterIos(device.config).accessLists[name]
     : undefined;
@@ -165,6 +167,8 @@ type FilterSettings = Pick<RoutedInterface, 'accessGroupIn' | 'accessGroupOut' |
  */
 export function filterSettings(device: Device, iface: IpInterface): FilterSettings | undefined {
   if (device.kind === 'wirelessRouter') return homeRouterIos(device.config).interfaces[iface.name];
+  // An ASA's access groups run in its own policy, statefully: only its NAT roles live here.
+  if (device.kind === 'firewall') return asaIos(device.config).interfaces[iface.name];
   if (device.kind !== 'router' && device.kind !== 'switch') return undefined;
   const { config } = device;
   const tables = [

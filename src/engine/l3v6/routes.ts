@@ -62,6 +62,10 @@ function configuredRoutes(
     case 'ipPhone':
     case 'analogPhone':
     case 'sniffer':
+    case 'firewall':
+    case 'cloud':
+    case 'modem':
+    case 'splitter':
       return [];
     default: {
       const exhaustive: never = device;

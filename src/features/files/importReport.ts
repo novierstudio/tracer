@@ -81,6 +81,10 @@ const KIND_NAME: Record<DeviceKind, string> = {
   ipPhone: 'IP phone',
   analogPhone: 'analog phone',
   sniffer: 'sniffer',
+  firewall: 'firewall',
+  cloud: 'cloud',
+  modem: 'modem',
+  splitter: 'coaxial splitter',
 };
 
 const CABLE_NAME: Record<Cable, string> = {

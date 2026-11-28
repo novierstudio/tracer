@@ -19,6 +19,7 @@ import { multilayerCommands } from './layer3';
 import {
   CONSOLE_LINE,
   type DeviceContext,
+  type CliDevice,
   type IosDevice,
   type Pending,
   type RemoteRequest,
@@ -34,6 +35,7 @@ import { bindQuery, mapQuery, type EngineQuery, type EngineStream } from './quer
 import { continueKeys, rsaPrompt, verifyUser } from './remote';
 import { configuredMessage } from './servicesConfig';
 import { blankLine } from './show';
+import { createAsaSession } from '../asa/session';
 
 const ROUTER_TREE = buildTree<RouterContext>(routerCommands);
 const SWITCH_TREE = buildTree<SwitchContext>([...switchCommands, ...multilayerCommands]);
@@ -412,10 +414,15 @@ export function withBlankConfig<D extends IosDevice>(device: D): D {
   return { ...device, config };
 }
 
-export function toConfigUpdate(device: IosDevice): ConfigUpdate {
-  return device.kind === 'router'
-    ? { device: device.id, kind: 'router', config: device.config }
-    : { device: device.id, kind: 'switch', config: device.config };
+export function toConfigUpdate(device: CliDevice): ConfigUpdate {
+  switch (device.kind) {
+    case 'router':
+      return { device: device.id, kind: 'router', config: device.config };
+    case 'switch':
+      return { device: device.id, kind: 'switch', config: device.config };
+    case 'firewall':
+      return { device: device.id, kind: 'firewall', config: device.config };
+  }
 }
 
 export interface SessionResult {
@@ -455,12 +462,16 @@ export interface DeviceSession {
   readonly line: SessionLine;
   /** The session is reading a password: the terminal must not echo the line. */
   readonly readingPassword: boolean;
-  prompt(device: IosDevice): string;
-  run(device: IosDevice, line: string): SessionResult;
+  prompt(device: CliDevice): string;
+  run(device: CliDevice, line: string): SessionResult;
   /** The `?` output for the text before the `?`. */
-  help(device: IosDevice, line: string): readonly string[];
-  complete(device: IosDevice, line: string): CompleteResult;
+  help(device: CliDevice, line: string): readonly string[];
+  complete(device: CliDevice, line: string): CompleteResult;
 }
+
+/** The device as IOS runs it. An IOS session handed an ASA does nothing with it. */
+const iosOf = (device: CliDevice): IosDevice | undefined =>
+  device.kind === 'firewall' ? undefined : device;
 
 const treeOf = (device: IosDevice): CommandTree<never> =>
   (device.kind === 'router' ? ROUTER_TREE : SWITCH_TREE) as CommandTree<never>;
@@ -502,8 +513,13 @@ export function createDeviceSession(
       return readingPassword();
     },
     line,
-    prompt: promptOf,
-    run(device, text) {
+    prompt: (cli) => {
+      const device = iosOf(cli);
+      return device ? promptOf(device) : '';
+    },
+    run(cli, text) {
+      const device = iosOf(cli);
+      if (!device) return { output: [], update: undefined };
       const width = promptOf(device).length;
       const history = remember(text);
       const piped = state.pending
@@ -540,16 +556,18 @@ export function createDeviceSession(
           return { output: [result.outcome.message], update };
       }
     },
-    help(device, line) {
-      if (state.pending) return [];
+    help(cli, line) {
+      const device = iosOf(cli);
+      if (!device || state.pending) return [];
       const width = promptOf(device).length;
       const tree = treeOf(device);
       return (
         pipeHelp(line, state.mode, tree, width) ?? formatHelp(help(line, state.mode, tree), width)
       );
     },
-    complete(device, line) {
-      if (state.pending) return { line: undefined, candidates: [] };
+    complete(cli, line) {
+      const device = iosOf(cli);
+      if (!device || state.pending) return { line: undefined, candidates: [] };
       const tree = treeOf(device);
       return pipeComplete(line, state.mode, tree) ?? complete(line, state.mode, tree);
     },
@@ -583,7 +601,8 @@ const bannerOf = (device: IosDevice) =>
  * then the line password when the line has `login` and a password, or a username and password
  * with `login local`.
  */
-export function openConsole(device: IosDevice): Console {
+export function openConsole(device: CliDevice): Console {
+  if (device.kind === 'firewall') return { session: createAsaSession(), greeting: [] };
   const pending = loginStart(device.config.lines.console, CONSOLE_LINE);
   const greeting = [...bannerOf(device), ...(pending ? ['', 'User Access Verification', ''] : [])];
   const session = createDeviceSession({ mode: USER_EXEC, ...(pending && { pending }) });

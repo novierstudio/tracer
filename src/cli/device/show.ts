@@ -41,6 +41,7 @@ import { eigrpLines } from './eigrpConfig';
 import { ospfLines } from './ospfConfig';
 import { accessListLines, natLines } from './showAclNat';
 import { standbyLines } from './hsrpConfig';
+import { frameRelayMapLines } from './frameRelayConfig';
 import { transparentVlanLines, vtpConfigLines } from './vtpConfig';
 import { loggingLines, ntpLines } from './servicesConfig';
 
@@ -246,6 +247,8 @@ function interfaceBlock(entry: InterfaceEntry): string[] {
     if (accessGroupIn !== undefined) lines.push(` ip access-group ${accessGroupIn} in`);
     if (accessGroupOut !== undefined) lines.push(` ip access-group ${accessGroupOut} out`);
     if (nat !== undefined) lines.push(` ip nat ${nat}`);
+    if (entry.kind === 'routed' && entry.config.frameRelay)
+      lines.push(' encapsulation frame-relay');
     if (ospfCost !== undefined) lines.push(` ip ospf cost ${ospfCost}`);
     if (ospfPriority !== undefined) lines.push(` ip ospf priority ${ospfPriority}`);
     if (delay !== undefined) lines.push(` delay ${delay}`);
@@ -258,6 +261,7 @@ function interfaceBlock(entry: InterfaceEntry): string[] {
   if (entry.kind !== 'switched') lines.push(...ipv6InterfaceLines(entry.config.ipv6));
   if (entry.kind === 'routed' && entry.config.clockRate)
     lines.push(` clock rate ${entry.config.clockRate}`);
+  if (entry.kind === 'routed') lines.push(...frameRelayMapLines(entry.config));
   if (entry.kind !== 'subinterface') lines.push(...discoveryLines(entry.config));
   if (entry.kind === 'switched' && entry.config.channelGroup) {
     const { group, mode } = entry.config.channelGroup;
@@ -679,7 +683,9 @@ function interfaceDetail(device: IosDevice, entry: InterfaceEntry, ports?: PortS
   const encapsulation =
     entry.kind === 'subinterface' && entry.config.encapsulation
       ? `802.1Q Virtual LAN, Vlan ID  ${entry.config.encapsulation.vlan}`
-      : hardware.encapsulation;
+      : entry.kind === 'routed' && entry.config.frameRelay
+        ? 'FRAME-RELAY'
+        : hardware.encapsulation;
   return [
     `${entry.id} is ${state}, line protocol is ${protocol}`,
     `  Hardware is ${hardware.name}${address}`,

@@ -12,6 +12,7 @@ import { sendToNeighbour } from './arp';
 import { routesOf, timerKey, type IpContext } from './context';
 import { isLan, ownsAddress, sendOnLan, type LanInterface } from './interfaces';
 import { nextHop, type NextHop } from './routes';
+import { serialFrame } from '../wan/frameRelay';
 
 /** The TTL a device's own packets start with: 255 on IOS, 128 on Windows, 64 on a home router. */
 export const INITIAL_TTL: Record<DeviceKind, number> = {
@@ -23,7 +24,11 @@ export const INITIAL_TTL: Record<DeviceKind, number> = {
   centralOffice: 64,
   lightweightAp: 255,
   wlc: 64,
-  // A hub, an access point and a cell tower run no IP.
+  // A hub, an access point, a cell tower, a cloud, a modem and a splitter run no IP.
+  firewall: 255,
+  cloud: 0,
+  modem: 0,
+  splitter: 0,
   hub: 0,
   accessPoint: 0,
   cellTower: 0,
@@ -39,8 +44,12 @@ export function transmit(
   packet: Ipv4Packet,
 ) {
   if (isLan(iface)) sendToNeighbour(ctx, iface, address, packet);
-  else if (iface.medium.kind === 'serial')
-    ctx.send(iface.medium.port, { kind: 'hdlc', payload: packet });
+  else if (iface.medium.kind === 'serial') {
+    const { port } = iface.medium;
+    const frame = serialFrame(ctx.device, port, address, packet);
+    if (frame) ctx.send(port, frame);
+    else ctx.note(`${port}: encapsulation failed, no Frame Relay map for ${address}`);
+  }
   // A route out of a loopback interface leads nowhere.
 }
 

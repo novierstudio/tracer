@@ -237,6 +237,23 @@ export const SAMPLE_LABS: readonly SampleLab[] = [
     load: () => import('./pat-acl.tracer.json?raw').then(text),
   },
   {
+    id: 'asa-firewall',
+    title: 'ASA firewall with PAT',
+    description:
+      'An ASA 5506-X guards an inside LAN. It lends the PCs addresses, translates them to its outside address with PAT, and lets traffic in from outside only where an access list permits it.',
+    difficulty: 'intermediate',
+    devices: { firewall: 1, router: 1, switch: 1, pc: 2, server: 1 },
+    tryThis: [
+      'Run `ipconfig` on PC1: dhcpd on the ASA lent it an address and gateway 192.168.1.1',
+      'Ping the server (198.51.100.10) from PC1. The replies get in through access list OUTSIDE-IN',
+      'On ASA1, run `show xlate` to see PC1 behind 209.165.200.226, then `show access-list` for the hit counts',
+      'Run `no access-group OUTSIDE-IN in interface outside` and ping again: the replies are denied',
+      'Then add `policy-map global_policy`, `class inspection_default` and `inspect icmp` (with `class-map inspection_default` and `match default-inspection-traffic`, and `service-policy global_policy global`): pings work again, statefully',
+      'Browse to `http://198.51.100.10` from PC2 and run `show conn` on ASA1 to find the TCP connection',
+    ],
+    load: () => import('./asa-firewall.tracer.json?raw').then(text),
+  },
+  {
     id: 'ipv6-slaac',
     title: 'IPv6 with SLAAC',
     description:

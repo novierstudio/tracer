@@ -4,6 +4,8 @@ import type {
   ArpTableEntry,
   DeviceUnavailable,
   DhcpBindingEntry,
+  FrameRelayStatus,
+  FirewallStatus,
   HsrpGroupStatus,
   Ipv6Status,
   Layer2Status,
@@ -66,6 +68,10 @@ export interface EngineAnswers {
   readonly standby: readonly HsrpGroupStatus[];
   /** CME's ephones and their lines, for `show ephone` and `show ephone-dn`. */
   readonly cme: CmeStatus;
+  /** Frame Relay circuits as LMI reports them, for `show frame-relay`. */
+  readonly frameRelay: FrameRelayStatus;
+  /** An ASA's connection table and translations. */
+  readonly firewall: FirewallStatus;
 }
 
 export type EngineQueryKind = keyof EngineAnswers;
@@ -74,7 +80,7 @@ export type EngineQueryKind = keyof EngineAnswers;
  * Prints a show command from live state. With no simulation to ask, `answer` is undefined and the
  * output comes from the config alone.
  */
-export type Render<K extends EngineQueryKind, D extends IosDevice = IosDevice> = (
+export type Render<K extends EngineQueryKind, D = IosDevice> = (
   answer: EngineAnswers[K] | undefined,
   device: D,
 ) => readonly string[];
@@ -91,10 +97,10 @@ export type EngineQuery<K extends EngineQueryKind = EngineQueryKind> = {
 }[K];
 
 /** A show command's query, with its render bound to the device the command ran on. */
-export function bindQuery<K extends EngineQueryKind>(
+export function bindQuery<K extends EngineQueryKind, D = IosDevice>(
   kind: K,
-  render: Render<K>,
-  device: IosDevice,
+  render: Render<K, D>,
+  device: D,
 ): EngineQuery {
   // `K` is one kind, so this is the union member for it; TypeScript cannot see that through K.
   return { kind, render: (answer: EngineAnswers[K]) => render(answer, device) } as EngineQuery;

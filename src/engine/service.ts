@@ -50,6 +50,8 @@ import { pingSummary, startPing } from './l3/ping';
 import { closeTerminal, closeVty, sendTerminal, startTerminal, terminalEnds } from './l3/terminal';
 import { startTrace } from './l3/traceroute';
 import { hsrpModule, hsrpStatus } from './l3/hsrp';
+import { frameRelayModule, frameRelayStatus } from './wan/frameRelay';
+import { firewallStatus } from './security/policy';
 import { ipv6Module, ipv6Status, startPing6, startTrace6, stopProbe6 } from './l3v6/ipv6';
 import type { ModuleContext, SimModule } from './module';
 import { eigrpModule, eigrpStatus } from './routing/eigrp/eigrp';
@@ -507,6 +509,8 @@ export function createSimService({
       ),
     ipv6Status: (device) => engine.withModule(device, ipv6Module, ipv6Status),
     standbyStatus: (device) => engine.withModule(device, hsrpModule, hsrpStatus),
+    frameRelayStatus: (device) => engine.withModule(device, frameRelayModule, frameRelayStatus),
+    firewallStatus: (device) => engine.withModule(device, ipModule, firewallStatus),
     openTerminal(device, target, protocol, listener) {
       const handle = nextHandle++ as TerminalHandle;
       let id = 0;

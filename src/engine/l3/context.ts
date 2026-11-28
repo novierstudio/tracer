@@ -12,6 +12,7 @@ import type { NatTable } from './nat';
 import { routingTable, type Route } from './routes';
 import type { TraceSession } from './traceroute';
 import type { Transport } from './transport';
+import type { AsaConn } from '../security/policy';
 
 export type ArpEntry = {
   readonly mac: MacAddress;
@@ -51,6 +52,8 @@ export type IpState = {
   readonly aclHits: Map<AclName, number[]>;
   /** A router's dynamic NAT translations. */
   nat: NatTable;
+  /** An ASA's connection table: the flows its policy let through, whose replies pass back. */
+  conns: AsaConn[];
   /** TFTP, FTP, email, NTP and syslog, as servers and as clients. */
   readonly apps: AppState;
 };

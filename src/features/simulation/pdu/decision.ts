@@ -70,6 +70,12 @@ export type Decision =
   /** A sniffer kept a copy and passed it out of its other port. */
   | { kind: 'captured'; out: readonly PortId[] }
   | { kind: 'link-test' }
+  /** A router on Frame Relay read the switch's LMI status. */
+  | { kind: 'lmi'; active: number; total: number }
+  /** A Frame Relay switch passed the frame on to the circuit's far end, if it has one up. */
+  | { kind: 'frame-relay'; dlci: number; out?: { port: PortId; dlci: number } }
+  /** A modem or a cloud bridged the Ethernet frame on, unchanged. */
+  | { kind: 'bridged'; out: readonly PortId[] }
   | { kind: 'spanning-tree'; out: readonly PortId[] }
   /** A device running CDP or LLDP on the port read an advertisement and keeps its sender as a neighbour. */
   | {
@@ -338,6 +344,14 @@ export function ownAddresses(device: Device): Ipv4Address[] {
       return device.config.management.mode === 'static' && device.config.management.address
         ? [device.config.management.address.address]
         : [];
+    case 'cloud':
+    case 'modem':
+    case 'splitter':
+      return [];
+    case 'firewall':
+      return Object.values(device.config.interfaces).flatMap((iface) =>
+        iface?.ipv4 ? [iface.ipv4.address] : [],
+      );
     case 'wirelessRouter':
     case 'centralOffice': {
       const { wan, lan } = device.config;
@@ -745,6 +759,10 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'ipPhone':
     case 'analogPhone':
     case 'sniffer':
+    case 'firewall':
+    case 'cloud':
+    case 'modem':
+    case 'splitter':
       return [];
   }
 }
@@ -971,6 +989,16 @@ function decideLinkControl(
   }
 }
 
+/** What a cloud or modem did with a frame: bridged Ethernet, or switched Frame Relay by DLCI. */
+function decideWan(frame: Frame, sent: readonly SentFrame[]): Decision {
+  if (frame.kind === 'ethernet') return { kind: 'bridged', out: sent.map((s) => s.port) };
+  if (frame.kind !== 'hdlc' || frame.dlci === undefined) return { kind: 'silent' };
+  const [out] = sent;
+  return out?.frame.kind === 'hdlc' && out.frame.dlci !== undefined
+    ? { kind: 'frame-relay', dlci: frame.dlci, out: { port: out.port, dlci: out.frame.dlci } }
+    : { kind: 'frame-relay', dlci: frame.dlci };
+}
+
 /** What `device`, the frame's receiver, did with it. Undefined when the device is gone. */
 export function decide(event: FrameEvent, device: Device | undefined): Decision | undefined {
   if (event.outcome === 'link-down') return { kind: 'lost' };
@@ -983,6 +1011,13 @@ export function decide(event: FrameEvent, device: Device | undefined): Decision 
   if (frame.kind === 'hello') return { kind: 'link-test' };
   if (!device) return undefined;
   const sent = event.sent ?? [];
+  if (device.kind === 'cloud' || device.kind === 'modem' || device.kind === 'splitter') {
+    return decideWan(frame, sent);
+  }
+  if (frame.kind === 'lmi') {
+    const active = frame.pvcs.filter((pvc) => pvc.active).length;
+    return { kind: 'lmi', active, total: frame.pvcs.length };
+  }
   // CDP crosses serial links too, inside Cisco HDLC.
   if (isLinkControl(frame.payload)) {
     return decideLinkControl(device, event.to.port, frame.payload, sent);
@@ -1364,6 +1399,16 @@ export function describeDecision(decision: Decision, name: string): string {
         : `${name} is a sniffer: it captured the frame, but its other port is down, so it went nowhere.`;
     case 'link-test':
       return `A link test: ${name} only notes that the link works.`;
+    case 'lmi':
+      return `${name} read the switch's LMI status: ${decision.active} of ${plural(decision.total, 'circuit')} on this port ${decision.active === 1 ? 'is' : 'are'} active.`;
+    case 'frame-relay':
+      return decision.out
+        ? `${name} switched the frame from DLCI ${decision.dlci} to DLCI ${decision.out.dlci} out ${shortPortName(decision.out.port)}, the circuit's far end.`
+        : `${name} has no circuit up for DLCI ${decision.dlci} on this port, so the frame went nowhere.`;
+    case 'bridged':
+      return decision.out.length > 0
+        ? `${name} bridged the frame out ${list(decision.out)}, unchanged.`
+        : `${name} has nowhere up to bridge the frame to, so it went nowhere.`;
     case 'spanning-tree':
       return decision.out.length > 0
         ? `${name} fed the BPDU to spanning tree and sent its own BPDU out ${list(decision.out)}.`

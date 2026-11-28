@@ -7,6 +7,7 @@ import type {
   MacAddress,
 } from '@/model';
 import { DEFAULT_DHCP_LEASE } from '@/model/defaults';
+import { asaIos } from '@/model/asa';
 import { homeRouterIos, isGateway } from '@/model/wireless';
 import { after, ms, type SimTime } from '../core/time';
 import {
@@ -83,6 +84,13 @@ function upstreamDns(ctx: IpContext): readonly Ipv4Address[] {
 function ownAddresses(ctx: IpContext): Set<number> {
   if (isGateway(ctx.device)) {
     return new Set([ipv4ToUint32(ctx.device.config.lan.address)]);
+  }
+  if (ctx.device.kind === 'firewall') {
+    return new Set(
+      Object.values(ctx.device.config.interfaces).flatMap((iface) =>
+        iface?.ipv4 ? [ipv4ToUint32(iface.ipv4.address)] : [],
+      ),
+    );
   }
   const device = routingDevice(ctx.device);
   if (!device) return new Set();
@@ -200,7 +208,9 @@ function serve(ctx: IpContext, message: DhcpMessage, arrival: IpInterface | unde
   const { device } = ctx;
   const config = isGateway(device)
     ? homeRouterIos(device.config, upstreamDns(ctx)).dhcp
-    : routingDevice(device)?.config.dhcp;
+    : device.kind === 'firewall'
+      ? asaIos(device.config).dhcp
+      : routingDevice(device)?.config.dhcp;
   if (!config) return;
   const network = isSet(message.giaddr)
     ? message.giaddr

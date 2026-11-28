@@ -8,6 +8,7 @@ import {
   type DeviceSession,
   type EngineQuery,
   type EngineSource,
+  type CliDevice,
   type IosDevice,
   type OutputStream,
   type StreamSource,
@@ -57,6 +58,8 @@ export type SimQueries = {
       | 'ipv6Status'
       | 'layer2Status'
       | 'standbyStatus'
+      | 'frameRelayStatus'
+      | 'firewallStatus'
       | 'ntpStatus'
       | 'cmeStatus'
   ]: Remote<SimAPI[K]>;
@@ -106,13 +109,17 @@ export function engineSource(sim: SimLink, device: DeviceId, remote?: RemoteHook
     layer2: () => sim.layer2Status(device).then(valueOf),
     standby: () => sim.standbyStatus(device).then(valueOf),
     cme: () => sim.cmeStatus(device).then(valueOf),
+    frameRelay: () => sim.frameRelayStatus(device).then(valueOf),
+    firewall: () => sim.firewallStatus(device).then(valueOf),
   };
 }
 
-/** The router or switch as the store has it now. It can vanish between a change and a view. */
-function iosDevice(store: EditorStore, id: DeviceId): IosDevice | undefined {
+/** The router, switch or ASA as the store has it now. It can vanish between a change and a view. */
+function cliDevice(store: EditorStore, id: DeviceId): CliDevice | undefined {
   const current = store.getState().topology.devices[id];
-  return current?.kind === 'router' || current?.kind === 'switch' ? current : undefined;
+  return current?.kind === 'router' || current?.kind === 'switch' || current?.kind === 'firewall'
+    ? current
+    : undefined;
 }
 
 /**
@@ -126,8 +133,8 @@ function streamSource(sim: SimLink, device: DeviceId, store: EditorStore): Strea
     cancel: (handle) => sim.cancel(handle),
     tftp: (request, listener) => sim.tftp(device, request, listener),
     load(into, lines) {
-      const current = iosDevice(store, device);
-      if (!current) return;
+      const current = cliDevice(store, device);
+      if (!current || current.kind === 'firewall') return;
       const config =
         into === 'running-config'
           ? applyLines(current, lines).config
@@ -178,7 +185,7 @@ export function deviceTerminal(
   engine?: EngineLink,
   remote?: RemoteHooks,
 ): TerminalSession {
-  const device = () => iosDevice(store, id);
+  const device = () => cliDevice(store, id);
   const run = (line: string): Reply => {
     const current = device();
     if (!current) return [];
