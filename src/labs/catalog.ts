@@ -391,6 +391,22 @@ export const SAMPLE_LABS: readonly SampleLab[] = [
     ],
     load: () => import('./hsrp-gateway.tracer.json?raw').then(text),
   },
+  {
+    id: 'voice-cme',
+    title: 'IP phones and CME',
+    description:
+      'R1 runs Cisco Unified CME, SW1 puts its phone ports in a voice VLAN, and two 7960 IP phones take addresses by DHCP, register for numbers 1001 and 1002, and call each other.',
+    difficulty: 'intermediate',
+    devices: { router: 1, switch: 1, ipPhone: 2, pc: 1 },
+    tryThis: [
+      'Open Phone1’s GUI tab: once it registers it shows 1001',
+      'Run `show ephone` on R1: both phones are REGISTERED',
+      'Dial 1002 on Phone1, then Answer on Phone2’s GUI',
+      'In Simulation mode, watch the SCCP call setup and the RTP voice packets between the phones',
+      'Run `show running-config` on R1: auto-registration wrote ephone 1 and 2',
+    ],
+    load: () => import('./voice-cme.tracer.json?raw').then(text),
+  },
 ];
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
