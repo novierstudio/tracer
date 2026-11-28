@@ -5,7 +5,6 @@ import {
   linkAt,
   WAN_PORT,
   BACKBONE_PORT,
-  type Annotation,
   type Device,
   type DeviceKind,
   type Ipv4Cidr,
@@ -15,31 +14,6 @@ import {
   type PortKind,
   type Topology,
 } from '@/model';
-import type { Selection } from '@/model/store';
-
-/** What the inspector shows, derived from the selection and the topology it points into. */
-export type InspectorView =
-  | { kind: 'empty' }
-  | { kind: 'device'; device: Device }
-  | { kind: 'link'; link: Link }
-  | { kind: 'annotation'; annotation: Annotation }
-  | { kind: 'multi'; devices: Device[]; links: Link[]; annotations: Annotation[] };
-
-export function inspectorView(topology: Topology, selection: Selection): InspectorView {
-  const devices = selection.devices.flatMap((id) => topology.devices[id] ?? []);
-  const links = selection.links.flatMap((id) => topology.links[id] ?? []);
-  const annotations = selection.annotations.flatMap((id) => topology.annotations[id] ?? []);
-  const [device] = devices;
-  const [link] = links;
-  const [annotation] = annotations;
-  if (devices.length + links.length + annotations.length > 1) {
-    return { kind: 'multi', devices, links, annotations };
-  }
-  if (device) return { kind: 'device', device };
-  if (link) return { kind: 'link', link };
-  if (annotation) return { kind: 'annotation', annotation };
-  return { kind: 'empty' };
-}
 
 export const KIND_LABELS: Record<DeviceKind, { one: string; many: string }> = {
   router: { one: 'Router', many: 'Routers' },
@@ -225,25 +199,3 @@ export const CABLE_LABELS: Record<Link['cable'], string> = {
   console: 'Console',
   phone: 'Phone',
 };
-
-/** "2 routers, 1 PC, 3 links and 1 annotation", in kind order. */
-export function selectionSummary(
-  devices: readonly Device[],
-  links: readonly Link[],
-  annotations: readonly Annotation[] = [],
-): string {
-  const counts = new Map<DeviceKind, number>();
-  for (const device of devices) counts.set(device.kind, (counts.get(device.kind) ?? 0) + 1);
-  const parts = (Object.keys(KIND_LABELS) as DeviceKind[]).flatMap((kind) => {
-    const count = counts.get(kind);
-    if (!count) return [];
-    const label = KIND_LABELS[kind][count === 1 ? 'one' : 'many'];
-    return [`${count} ${kind === 'pc' ? label : label.toLowerCase()}`];
-  });
-  if (links.length > 0) parts.push(`${links.length} ${links.length === 1 ? 'link' : 'links'}`);
-  if (annotations.length > 0) {
-    parts.push(`${annotations.length} ${annotations.length === 1 ? 'annotation' : 'annotations'}`);
-  }
-  if (parts.length < 2) return parts.join('');
-  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, terminalIn } from './lab';
+import { configWindow, fastForward, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -44,7 +44,7 @@ test('a first visit opens Router on a stick from the welcome card and pings acro
 
   // Double-clicking a PC opens its Desktop in the inspector.
   await device(page, 'PC1').locator('.device-tile').dblclick();
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = configWindow(page, 'PC1');
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
   const prompt = terminalIn(page, inspector);
   await expect.poll(prompt.lastRow).toBe('C:\\>');
@@ -52,7 +52,7 @@ test('a first visit opens Router on a stick from the welcome card and pings acro
   await fastForward(page);
   await page.keyboard.type('ping 192.168.20.10');
   await page.keyboard.press('Enter');
-  // The inspector is narrower than the output, so rows wrap: compare with whitespace removed.
+  // Long rows wrap in the window: compare with whitespace removed.
   const output = async () => (await prompt.rows()).join('').replace(/\s/g, '');
   await expect.poll(output, { timeout: 15_000 }).toContain('Sent=4,Received=4,Lost=0');
   expect((await output()).match(/Replyfrom192\.168\.20\.10:bytes=32/g)).toHaveLength(4);

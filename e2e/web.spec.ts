@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas } from './lab';
+import { configWindow, fastForward, gotoCanvas } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -47,7 +47,7 @@ test('PC1 browses to http://www.lab.local and sees Server1’s page, and Simulat
   await fastForward(page, 5);
 
   await device(page, 'PC1').locator('.device-tile').dblclick();
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = configWindow(page, 'PC1');
   await inspector.getByRole('button', { name: /Web Browser/ }).click();
   await inspector.getByRole('textbox', { name: 'URL' }).fill('http://www.lab.local');
   await inspector.getByRole('button', { name: 'Go' }).click();

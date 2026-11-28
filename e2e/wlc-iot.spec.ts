@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, terminalIn } from './lab';
+import { configWindow, fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page, title: RegExp, hostnames: readonly string[]) {
@@ -32,7 +32,7 @@ test('two lightweight APs join WLC1 over CAPWAP, broadcast its WLAN, and a lapto
   await fastForward(page, 12);
 
   await device(page, 'WLC1').locator('.device-tile').dblclick();
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  let inspector = configWindow(page, 'WLC1');
   await inspector.getByRole('tab', { name: 'Config' }).click();
   const aps = inspector.getByRole('table', { name: 'Access points' });
   await expect(aps).toContainText('LAP1');
@@ -40,11 +40,11 @@ test('two lightweight APs join WLC1 over CAPWAP, broadcast its WLAN, and a lapto
   await expect(aps).toContainText('3702i');
   await expect(inspector.getByRole('list', { name: 'WLANs' })).toContainText('Corp');
 
-  await device(page, 'LAP1').locator('.device-tile').dblclick();
+  inspector = await openConfig(page, 'LAP1');
   await inspector.getByRole('tab', { name: 'Config' }).click();
   await expect(inspector).toContainText('WLC1 (192.168.10.2)');
 
-  await device(page, 'Laptop1').locator('.device-tile').dblclick();
+  inspector = await openConfig(page, 'Laptop1');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
   const prompt = terminalIn(page, inspector);
@@ -61,12 +61,12 @@ test('a laptop signs in to the Home Gateway’s IoT page and turns the lamp on',
   await fastForward(page, 8);
 
   await device(page, 'HomeGateway').locator('.device-tile').dblclick();
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  let inspector = configWindow(page, 'HomeGateway');
   await inspector.getByRole('tab', { name: 'Config' }).click();
   const registered = inspector.getByRole('list', { name: 'Registered IoT devices' });
   for (const name of ['Lamp', 'Door', 'Motion']) await expect(registered).toContainText(name);
 
-  await device(page, 'Laptop').locator('.device-tile').dblclick();
+  inspector = await openConfig(page, 'Laptop');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Web Browser/ }).click();
   await inspector.getByRole('textbox', { name: 'URL' }).fill('192.168.25.1');
@@ -88,7 +88,7 @@ test('a laptop signs in to the Home Gateway’s IoT page and turns the lamp on',
 
   // The lamp took the order: its own Config tab follows.
   await fastForward(page, 1);
-  await device(page, 'Lamp').locator('.device-tile').dblclick();
+  inspector = await openConfig(page, 'Lamp');
   await inspector.getByRole('tab', { name: 'Config' }).click();
   await expect(
     inspector.getByRole('radiogroup', { name: 'Status' }).getByRole('radio', { name: 'On' }),

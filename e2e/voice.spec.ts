@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -25,13 +25,14 @@ async function openVoiceSample(page: Page) {
   }
 }
 
-/** Opens the phone's GUI tab in the inspector. */
+/** Opens the phone's GUI tab in its config window, and returns the window. */
 async function phoneGui(page: Page, id: string) {
-  await select(page, id);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await inspector.getByRole('tab', { name: 'GUI' }).click();
-  return inspector.getByRole('region', { name: 'Phone screen' });
+  const win = await openConfig(page, id);
+  await win.getByRole('tab', { name: 'GUI' }).click();
+  return win;
 }
+
+const screenOf = (win: Locator) => win.getByRole('region', { name: 'Phone screen' });
 
 test('the voice sample: both phones register with CME, and Phone1 calls Phone2', async ({
   page,
@@ -40,13 +41,14 @@ test('the voice sample: both phones register with CME, and Phone1 calls Phone2',
   // DHCP, then SCCP registration, which retries every two seconds until DHCP has answered.
   await fastForward(page, 12);
 
-  const screen1 = await phoneGui(page, 'dev_vcPhone1');
+  const phone1 = await phoneGui(page, 'dev_vcPhone1');
+  const screen1 = screenOf(phone1);
   await expect(screen1.getByLabel('Number')).toHaveText('1001');
-  const screen2 = await phoneGui(page, 'dev_vcPhone2');
+  const phone2 = await phoneGui(page, 'dev_vcPhone2');
+  const screen2 = screenOf(phone2);
   await expect(screen2.getByLabel('Number')).toHaveText('1002');
 
-  await select(page, 'dev_vcR1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_vcR1');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();
@@ -59,20 +61,20 @@ test('the voice sample: both phones register with CME, and Phone1 calls Phone2',
   await expect.poll(shown).toContain('REGISTERED');
   await expect.poll(shown).toContain(squeeze('button 1: dn 2  number 1002 CH1   IDLE'));
 
+  // Each phone's window comes to the front before its buttons are pressed.
   await phoneGui(page, 'dev_vcPhone1');
-  await inspector.getByLabel('Number to dial').fill('1002');
-  await inspector.getByRole('button', { name: 'Dial' }).click();
+  await phone1.getByLabel('Number to dial').fill('1002');
+  await phone1.getByRole('button', { name: 'Dial' }).click();
   await expect(screen1.getByRole('status')).toHaveText('Calling 1002, ringing');
 
   await phoneGui(page, 'dev_vcPhone2');
   await expect(screen2.getByRole('status')).toHaveText('Incoming call from 1001');
-  await inspector.getByRole('button', { name: 'Answer' }).click();
+  await phone2.getByRole('button', { name: 'Answer' }).click();
   await expect(screen2.getByRole('status')).toHaveText('Connected to 1001');
   // Voice flows both ways once the call connects.
   await expect(screen2).toContainText(/heard [1-9]/);
 
-  await inspector.getByRole('button', { name: 'Hang up' }).click();
+  await phone2.getByRole('button', { name: 'Hang up' }).click();
   await expect(screen2.getByRole('status')).toHaveText('Ready');
-  await phoneGui(page, 'dev_vcPhone1');
   await expect(screen1.getByRole('status')).toHaveText('Ready');
 });

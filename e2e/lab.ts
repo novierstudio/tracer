@@ -17,6 +17,7 @@ type DevWindow = {
       };
     };
     loadLab(input: unknown): void;
+    openWindow(target: { kind: 'device'; id: string }): void;
   };
 };
 
@@ -177,6 +178,32 @@ export async function select(page: Page, device: string) {
       .getState()
       .select({ devices: [id], links: [] });
   }, device);
+}
+
+/** A device's config window, found by the hostname its title starts with. */
+export const configWindow = (page: Page, hostname: string) =>
+  page.getByRole('dialog', { name: new RegExp(`^${hostname} ·`) });
+
+/**
+ * Selects a device and opens its config window, as double-clicking it on the canvas does, and
+ * returns the window.
+ * `device` is a hostname or a device id. `config-windows.spec.ts` covers the gestures themselves.
+ */
+export async function openConfig(page: Page, device: string) {
+  const id = await page.evaluate((key) => {
+    const { tracer } = window as unknown as DevWindow;
+    const { devices } = tracer.editorStore.getState().topology;
+    const [id, found] =
+      Object.entries(devices).find(([id, d]) => id === key || d?.config.hostname === key) ?? [];
+    if (!id || !found) throw new Error(`No device ${key}`);
+    tracer.editorStore.getState().select({ devices: [id], links: [] });
+    tracer.openWindow({ kind: 'device', id });
+    return id;
+  }, device);
+  // By id rather than title, which changes when the device is renamed.
+  const win = page.locator(`[role="dialog"][data-window="${id}"]`);
+  await expect(win).toBeVisible();
+  return win;
 }
 
 export const hostnameInStore = (page: Page, device: string) =>

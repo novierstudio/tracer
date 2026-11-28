@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { DeviceIcon, DeviceSprite } from '@/devices/icons';
 import type { Device, PortId } from '@/model';
 import { cn } from '@/ui/cn';
-import { selectDevice } from './actions';
+import { openWindow } from './windows';
 import { describeModel, shortPortName, type PortState } from './view';
 
 export function Section({
@@ -89,9 +89,9 @@ export function PeerButton({ device, port }: { device: Device; port: PortId }) {
   return (
     <button
       type="button"
-      onClick={() => selectDevice(device.id)}
+      onClick={() => openWindow({ kind: 'device', id: device.id })}
       className="inline-flex max-w-full min-w-0 cursor-default items-baseline gap-1.5 rounded-sm text-left text-xs text-fg-1 hover:text-accent-text"
-      aria-label={`Select ${device.config.hostname} (${port})`}
+      aria-label={`Open ${device.config.hostname} (${port})`}
     >
       <span className="truncate font-medium">{device.config.hostname}</span>
       <Mono className="text-fg-2">{shortPortName(port)}</Mono>

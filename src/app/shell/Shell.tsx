@@ -8,8 +8,8 @@ import { CommandPalette } from '@/features/command/CommandPalette';
 import { useRegisterCommands } from '@/features/command/registry';
 import { FileDialogs } from '@/features/files/FileDialogs';
 import { fileSession } from '@/features/files/session';
-import { InspectorPanel } from '@/features/inspector/InspectorPanel';
-import { consoleRequests } from '@/features/inspector/requests';
+import { ConfigWindows } from '@/features/inspector/ConfigWindows';
+import { canOpenSelected, openSelectedWindow } from '@/features/inspector/windows';
 import { OnboardingLayer } from '@/features/onboarding/OnboardingLayer';
 import { PalettePanel, type PaletteSection } from '@/features/palette/PalettePanel';
 import { LabSettingsDialog } from '@/features/settings/LabSettings';
@@ -29,9 +29,7 @@ import { formatShortcut, matchShortcut, SHORTCUTS, type ShortcutId } from './sho
 import { StatusBar } from './StatusBar';
 import { TopBar, type Mode } from './TopBar';
 
-type SidePanel = 'palette' | 'inspector';
-
-// At or above this width the side panels dock; below it they open as drawers.
+// At or above this width the palette docks; below it it opens as a drawer.
 const DOCKED_QUERY = '(min-width: 1280px)';
 const BOTTOM_MIN_PX = 140;
 
@@ -41,7 +39,10 @@ function usePersistedLayout(id: string, panelIds: string[], fallback?: Layout) {
     const saved = readJson(key, (value): Layout | undefined => {
       if (typeof value !== 'object' || value === null) return undefined;
       const layout = value as Record<string, unknown>;
-      const valid = panelIds.every((panel) => typeof layout[panel] === 'number');
+      // A layout saved with other panels (the old inspector) no longer fits.
+      const valid =
+        Object.keys(layout).length === panelIds.length &&
+        panelIds.every((panel) => typeof layout[panel] === 'number');
       return valid ? (layout as Layout) : undefined;
     });
     return saved ?? fallback;
@@ -87,6 +88,10 @@ function ResizeHandle({ orientation }: { orientation: 'horizontal' | 'vertical' 
   );
 }
 
+// Enter on a button or link presses it, so it opens a config window only from the canvas itself.
+const isControl = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest('button, a[href]');
+
 function isEditable(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
@@ -98,31 +103,26 @@ export function Shell() {
   const docked = useMediaQuery(DOCKED_QUERY);
   const mode = useSimulation((state) => state.mode);
   const [focus, setFocus] = useState(false);
-  const [drawer, setDrawer] = useState<SidePanel | null>(null);
+  const [drawer, setDrawer] = useState(false);
   const [section, setSection] = useState<PaletteSection>('devices');
   const [help, setHelp] = useState<HelpDialog | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
 
-  const sideLayout = usePersistedLayout('side', ['palette', 'workspace', 'inspector']);
+  const sideLayout = usePersistedLayout('side', ['palette', 'workspace']);
   const bottomLayout = usePersistedLayout('bottom', ['canvas', 'bottom'], {
     canvas: 100,
     bottom: 0,
   });
   const palette = useCollapsible({ initiallyCollapsed: sideLayout.defaultLayout?.palette === 0 });
-  const inspector = useCollapsible({
-    initiallyCollapsed: sideLayout.defaultLayout?.inspector === 0,
-  });
   const bottom = useCollapsible({
     initiallyCollapsed: bottomLayout.defaultLayout?.bottom === 0,
     minPx: BOTTOM_MIN_PX,
     openSize: '35%',
   });
-  const docks = { palette, inspector };
 
-  const isOpen = (side: SidePanel) => (docked ? !docks[side].collapsed : drawer === side);
-  const openSide = (side: SidePanel) => (docked ? docks[side].expand() : setDrawer(side));
-  const toggleSide = (side: SidePanel) =>
-    docked ? docks[side].toggle() : setDrawer((open) => (open === side ? null : side));
+  const paletteOpen = docked ? !palette.collapsed : drawer;
+  const openPalette = () => (docked ? palette.expand() : setDrawer(true));
+  const togglePalette = () => (docked ? palette.toggle() : setDrawer((open) => !open));
 
   const changeMode = (next: Mode) => {
     simulation.setMode(next);
@@ -130,9 +130,9 @@ export function Shell() {
   };
 
   const selectSection = (next: PaletteSection) => {
-    if (isOpen('palette') && section === next) return toggleSide('palette');
+    if (paletteOpen && section === next) return togglePalette();
     setSection(next);
-    openSide('palette');
+    openPalette();
   };
 
   const runShortcut = (id: ShortcutId, event?: KeyboardEvent) => {
@@ -149,18 +149,12 @@ export function Shell() {
       save: () => void fileSession.save(),
       saveAs: () => void fileSession.saveAs(),
       open: () => void fileSession.open(),
-      togglePalette: panelAction(
-        () => openSide('palette'),
-        () => toggleSide('palette'),
-      ),
-      toggleInspector: panelAction(
-        () => openSide('inspector'),
-        () => toggleSide('inspector'),
-      ),
+      togglePalette: panelAction(openPalette, togglePalette),
       toggleBottom: panelAction(bottom.expand, bottom.toggle),
       focusMode: () => setFocus((on) => !on),
       toggleMode: () => changeMode(mode === 'realtime' ? 'simulation' : 'realtime'),
       showShortcuts: () => setHelp('shortcuts'),
+      openConfig: openSelectedWindow,
     };
     actions[id](event);
   };
@@ -172,22 +166,10 @@ export function Shell() {
     if (event.key === 'Escape' && canvasEscape()) return event.preventDefault();
     if (focus && event.key === 'Escape') return setFocus(false);
     if (!id || (SHORTCUTS[id].canvasOnly && !isCanvasTarget(event.target))) return;
+    if (id === 'openConfig' && (isControl(event.target) || !canOpenSelected())) return;
     event.preventDefault();
     runShortcut(id, event);
   });
-
-  // Opening a device's CLI or Desktop from the canvas shows the inspector, leaving focus mode.
-  const onConsoleRequest = useEffectEvent(() => {
-    setFocus(false);
-    openSide('inspector');
-  });
-  useEffect(
-    () =>
-      consoleRequests.subscribe(({ request }) => {
-        if (request) onConsoleRequest();
-      }),
-    [],
-  );
 
   useEffect(() => {
     window.addEventListener('keydown', onKeyDown);
@@ -244,22 +226,13 @@ export function Shell() {
           onOpenHelp={setHelp}
           onOpenCommands={() => setCommandsOpen(true)}
           panels={{
-            palette: {
-              id: 'togglePalette',
-              open: isOpen('palette'),
-              onToggle: () => toggleSide('palette'),
-            },
+            palette: { id: 'togglePalette', open: paletteOpen, onToggle: togglePalette },
             bottom: { id: 'toggleBottom', open: !bottom.collapsed, onToggle: bottom.toggle },
-            inspector: {
-              id: 'toggleInspector',
-              open: isOpen('inspector'),
-              onToggle: () => toggleSide('inspector'),
-            },
           }}
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <Rail active={isOpen('palette') ? section : null} onSelect={selectSection} inert={focus} />
+        <Rail active={paletteOpen ? section : null} onSelect={selectSection} inert={focus} />
         {docked ? (
           <Group
             id="side"
@@ -284,20 +257,6 @@ export function Shell() {
             <Panel id="workspace" minSize={400} className="flex">
               {workspace}
             </Panel>
-            <ResizeHandle orientation="horizontal" />
-            <Panel
-              id="inspector"
-              panelRef={inspector.ref}
-              onResize={inspector.onResize}
-              collapsible
-              minSize={260}
-              maxSize={440}
-              defaultSize={300}
-              groupResizeBehavior="preserve-pixel-size"
-              inert={focus}
-            >
-              {!inspector.collapsed && <InspectorPanel />}
-            </Panel>
           </Group>
         ) : (
           workspace
@@ -306,25 +265,13 @@ export function Shell() {
       <StatusBar mode={mode} onOpenHelp={setHelp} inert={focus} />
 
       {!docked && (
-        <>
-          <Dialog
-            open={drawer === 'palette'}
-            onOpenChange={(open) => setDrawer(open ? 'palette' : null)}
-          >
-            <SheetContent title="Device palette" side="left">
-              <PalettePanel section={section} />
-            </SheetContent>
-          </Dialog>
-          <Dialog
-            open={drawer === 'inspector'}
-            onOpenChange={(open) => setDrawer(open ? 'inspector' : null)}
-          >
-            <SheetContent title="Inspector" side="right">
-              <InspectorPanel />
-            </SheetContent>
-          </Dialog>
-        </>
+        <Dialog open={drawer} onOpenChange={setDrawer}>
+          <SheetContent title="Device palette" side="left">
+            <PalettePanel section={section} />
+          </SheetContent>
+        </Dialog>
       )}
+      <ConfigWindows />
       <HelpDialogs open={help} onOpenChange={setHelp} />
       <CommandPalette open={commandsOpen} onOpenChange={setCommandsOpen} />
       <FileDialogs />

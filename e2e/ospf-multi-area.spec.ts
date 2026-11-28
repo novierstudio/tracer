@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page) {
@@ -26,10 +26,9 @@ async function openSample(page: Page) {
   }
 }
 
-/** Opens a router's CLI in the inspector and enters privileged EXEC. */
+/** Opens a router's CLI in its config window and enters privileged EXEC. */
 async function cliOn(page: Page, id: string, hostname: string) {
-  await select(page, id);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, id);
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();
@@ -59,8 +58,7 @@ test('the multi-area OSPF sample: R1 learns O IA and O*E2 routes, R3 one summary
   const summarized = await r3('show ip route');
   await expect.poll(summarized).toContain(squeeze('O IA     10.1.0.0/16 [110/2] via 10.0.23.1'));
 
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await device(page, 'PC1').locator('.device-tile').dblclick();
+  const inspector = await openConfig(page, 'PC1');
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
   const prompt = terminalIn(page, inspector);
   await expect.poll(prompt.lastRow).toBe('C:\\>');

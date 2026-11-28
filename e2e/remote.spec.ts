@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoCanvas, terminalIn } from './lab';
+import { gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -21,7 +21,6 @@ type DevWindow = {
 const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
 
 async function dropDevice(page: Page, name: string, x: number, y: number) {
   await page
@@ -30,23 +29,18 @@ async function dropDevice(page: Page, name: string, x: number, y: number) {
     .dragTo(canvas(page), { targetPosition: { x, y } });
 }
 
-const select = (page: Page, id: string) =>
-  page.evaluate((target) => {
-    (window as unknown as DevWindow).tracer.editorStore
-      .getState()
-      .select({ devices: [target], links: [] });
-  }, id);
-
 const idOf = (page: Page, hostname: string) =>
   page.evaluate((name) => {
     const { devices } = (window as unknown as DevWindow).tracer.editorStore.getState().topology;
     return Object.entries(devices).find(([, d]) => d?.config.hostname === name)![0];
   }, hostname);
 
+/** Opens one of a host's desktop apps in its config window, and returns the window. */
 async function openApp(page: Page, hostId: string, app: RegExp) {
-  await select(page, hostId);
-  await inspector(page).getByRole('tab', { name: 'Desktop' }).click();
-  await inspector(page).getByRole('button', { name: app }).click();
+  const win = await openConfig(page, hostId);
+  await win.getByRole('tab', { name: 'Desktop' }).click();
+  await win.getByRole('button', { name: app }).click();
+  return win;
 }
 
 test('console-cables a PC to a fresh router and configures it from the Terminal app', async ({
@@ -73,12 +67,12 @@ test('console-cables a PC to a fresh router and configures it from the Terminal 
   await page.keyboard.press('Escape');
 
   const pc = await idOf(page, 'PC0');
-  await openApp(page, pc, /^Terminal/);
-  const form = inspector(page).getByRole('form', { name: 'Terminal configuration' });
+  const win = await openApp(page, pc, /^Terminal/);
+  const form = win.getByRole('form', { name: 'Terminal configuration' });
   await expect(form.getByLabel('Bits Per Second:')).toHaveValue('9600');
   await form.getByRole('button', { name: 'OK' }).click();
 
-  const terminal = terminalIn(page, inspector(page));
+  const terminal = terminalIn(page, win);
   await expect.poll(terminal.lastRow).toBe('Router0>');
   await terminal.input.focus();
   await terminal.run('enable', 'Router0#');
@@ -97,9 +91,9 @@ test('says so when the PC has no console cable', async ({ page }) => {
   });
   await gotoCanvas(page);
   await dropDevice(page, 'PC-PT', 220, 420);
-  await openApp(page, await idOf(page, 'PC0'), /^Terminal/);
-  await inspector(page).getByRole('button', { name: 'OK' }).click();
-  await expect(inspector(page).getByText('No console cable')).toBeVisible();
+  const win = await openApp(page, await idOf(page, 'PC0'), /^Terminal/);
+  await win.getByRole('button', { name: 'OK' }).click();
+  await expect(win.getByText('No console cable')).toBeVisible();
 });
 
 const mac = (n: number) => `02:00:00:00:02:${n.toString(16).padStart(2, '0')}`;
@@ -187,13 +181,13 @@ test('SSHes from a PC as a local user, and Telnet is refused on SSH-only vty lin
   await page.evaluate((topology) => {
     (window as unknown as DevWindow).tracer.loadLab(topology);
   }, SSH_LAB);
-  await openApp(page, 'dev_PC1', /^Command Prompt/);
+  const win = await openApp(page, 'dev_PC1', /^Command Prompt/);
 
-  const prompt = terminalIn(page, inspector(page));
+  const prompt = terminalIn(page, win);
   await expect.poll(prompt.lastRow).toBe('C:\\>');
   await prompt.input.focus();
   await prompt.run('telnet 192.168.1.1', 'C:\\>');
-  // The inspector's prompt is narrow: rows joined undo its wrapping.
+  // Rows joined undo the prompt's wrapping.
   await expect
     .poll(async () => (await prompt.rows()).join(''))
     .toContain('telnet 192.168.1.1Trying 192.168.1.1 ...% Connection refused by remote hostC:\\>');

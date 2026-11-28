@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fastForward, openLab, select, terminalIn } from './lab';
+import { fastForward, openConfig, openLab, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -27,23 +27,21 @@ test('filters show output with a pipe and pings a neighbour from the R1 CLI', as
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openLab(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  const cli = terminalIn(page, inspector);
-  /** Pastes a config into the device's CLI and waits for the last prompt. */
+  /** Pastes a config into the device's CLI, waits for the last prompt and returns the CLI. */
   const paste = async (device: string, lines: string[], prompt: string) => {
-    await select(page, device);
-    await inspector.getByRole('tab', { name: 'CLI' }).click();
+    const cli = terminalIn(page, await openConfig(page, device));
     await cli.input.focus();
     await page.evaluate((text) => navigator.clipboard.writeText(text), `${lines.join('\n')}\n`);
     await page.keyboard.press('ControlOrMeta+V');
     await expect.poll(cli.lastRow).toBe(prompt);
+    return cli;
   };
 
   // SW1 answers on its VLAN 1 interface, across the cable from R1's g0/0.
   await paste('dev_SW1', SW1_CONFIG, 'SW1#');
-  await paste('dev_R1', R1_CONFIG, 'R1#');
+  const cli = await paste('dev_R1', R1_CONFIG, 'R1#');
 
-  // The inspector is narrower than IOS output, so long rows wrap; compare without spaces.
+  // Long rows wrap in the window's terminal; compare without spaces.
   const text = async () => (await cli.rows()).join('').replace(/\s+/g, '');
   const interfaces = [0, 1, 2, 3].map((n) => `interface GigabitEthernet0/${n}`);
 

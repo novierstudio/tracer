@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page) {
@@ -32,11 +32,9 @@ test('R1 backs its running-config up to Server1 over TFTP, and R1-confg shows in
   page,
 }) => {
   await openSample(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
 
-  await select(page, 'dev_ssR1');
-  await inspector.getByRole('tab', { name: 'CLI' }).click();
-  const cli = terminalIn(page, inspector);
+  const cliWindow = await openConfig(page, 'dev_ssR1');
+  const cli = terminalIn(page, cliWindow);
   await cli.input.focus();
   await expect.poll(cli.lastRow).toBe('R1>');
   await cli.run('enable', 'R1#');
@@ -54,19 +52,16 @@ test('R1 backs its running-config up to Server1 over TFTP, and R1-confg shows in
     .poll(shown, { timeout: 15_000 })
     .toMatch(/Writingrunning-config\.\.\.!+\[OK-\d+bytes\]\d+bytescopiedin/);
 
-  await select(page, 'dev_ssServer1');
-  await inspector.getByRole('tab', { name: 'Services' }).dispatchEvent('mousedown');
-  const files = inspector.getByTestId('tftp-files');
+  const server = await openConfig(page, 'dev_ssServer1');
+  await server.getByRole('tab', { name: 'Services' }).dispatchEvent('mousedown');
+  const files = server.getByTestId('tftp-files');
   await expect(files).toContainText('c2960-lanbasek9-mz.150-2.SE4.bin');
   await expect(files).toContainText('R1-confg');
 });
 
 test('PC1 mails user2 through Server1, and PC2 receives it in its inbox', async ({ page }) => {
   await openSample(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  const status = inspector.getByTestId('email-status');
-
-  await select(page, 'dev_ssPC1');
+  let inspector = await openConfig(page, 'dev_ssPC1');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Email/ }).click();
   await inspector.getByTestId('email-compose-tab').click();
@@ -74,13 +69,17 @@ test('PC1 mails user2 through Server1, and PC2 receives it in its inbox', async 
   await inspector.getByTestId('email-subject').fill('Lab notes');
   await inspector.getByTestId('email-body').fill('The backup is on Server1.');
   await inspector.getByTestId('email-send').click();
-  await expect(status).toHaveText('Send Success.', { timeout: 15_000 });
+  await expect(inspector.getByTestId('email-status')).toHaveText('Send Success.', {
+    timeout: 15_000,
+  });
 
-  await select(page, 'dev_ssPC2');
+  inspector = await openConfig(page, 'dev_ssPC2');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Email/ }).click();
   await inspector.getByTestId('email-receive').click();
-  await expect(status).toHaveText('Receive Mail Success.', { timeout: 15_000 });
+  await expect(inspector.getByTestId('email-status')).toHaveText('Receive Mail Success.', {
+    timeout: 15_000,
+  });
   const row = inspector.getByTestId('email-inbox-row');
   await expect(row).toContainText('Lab notes');
   await expect(row).toContainText('user1@lab.local');

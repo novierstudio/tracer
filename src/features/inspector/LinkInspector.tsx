@@ -3,10 +3,11 @@ import { setLinkCable, type Cable, type Endpoint, type Link, type Topology } fro
 import { editorStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { Segmented } from '@/ui/segmented';
-import { deleteItems, selectDevice } from './actions';
+import { deleteItems } from './actions';
 import { formatCidr } from './ipv4';
 import { DeviceTile, Mono, STATE_LABELS, Section, StateDot } from './parts';
 import { CABLE_LABELS, describeModel, linkState, portRows, shortPortName } from './view';
+import { openWindow } from './windows';
 
 export function LinkInspector({ link, topology }: { link: Link; topology: Topology }) {
   const state = linkState(topology, link);
@@ -119,7 +120,7 @@ function EndpointCard({
     <li>
       <button
         type="button"
-        onClick={() => selectDevice(device.id)}
+        onClick={() => openWindow({ kind: 'device', id: device.id })}
         aria-label={`${label}: ${device.config.hostname} ${end.port}`}
         className="flex w-full cursor-default items-center gap-2.5 rounded-lg border border-line bg-surface-1 p-2 text-left transition-colors duration-150 hover:border-line-strong hover:bg-surface-2"
       >

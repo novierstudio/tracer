@@ -1,15 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
-
-const inspectorOf = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
 
 async function openSample(page: Page) {
   await page.addInitScript(() => {
@@ -28,10 +26,9 @@ async function openSample(page: Page) {
   }
 }
 
-/** Opens one of a PC's desktop apps in the inspector, leaving whichever app it had open. */
+/** Opens one of a PC's desktop apps in its config window, leaving whichever app it had open. */
 async function openApp(page: Page, hostname: string, app: RegExp) {
-  await device(page, hostname).locator('.device-tile').dblclick();
-  const inspector = inspectorOf(page);
+  const inspector = await openConfig(page, hostname);
   // The desktop opens on its app tiles, or on the app the PC had open, with a way back.
   const back = inspector.getByRole('button', { name: 'Desktop', exact: true });
   await expect(inspector.getByRole('list', { name: 'Apps' }).or(back)).toBeVisible();
@@ -52,7 +49,7 @@ async function pingFrom(page: Page, hostname: string, target: string) {
   return output();
 }
 
-/** Loads `url` in a PC's Web Browser and returns the inspector that shows it. */
+/** Loads `url` in a PC's Web Browser and returns the window that shows it. */
 async function browseFrom(page: Page, hostname: string, url: string) {
   const inspector = await openApp(page, hostname, /Web Browser/);
   await inspector.getByRole('textbox', { name: 'URL' }).fill(url);
@@ -82,8 +79,7 @@ test('the PAT sample: PCs share one address on different ports, and the ACL keep
   await expect(pc3.getByText('Connection timed out')).toBeVisible({ timeout: 15_000 });
   expect(await pingFrom(page, 'PC3', '203.0.113.10')).toContain('Sent=4,Received=4,Lost=0');
 
-  await select(page, 'dev_paR1');
-  const inspector = inspectorOf(page);
+  const inspector = await openConfig(page, 'dev_paR1');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();

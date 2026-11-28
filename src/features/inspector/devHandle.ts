@@ -1,5 +1,6 @@
 import { parseTopology } from '@/model';
 import { editorStore } from '@/model/store';
+import { openWindow } from './windows';
 
 declare global {
   interface Window {
@@ -11,6 +12,8 @@ declare global {
       parseTopology: typeof parseTopology;
       /** Parses like opening a saved file, so schema defaults apply, then loads. Throws if invalid. */
       loadLab(input: unknown): void;
+      /** Opens a config window, as double-clicking its device, cable or annotation does. */
+      openWindow: typeof openWindow;
     };
   }
 }
@@ -22,5 +25,5 @@ function loadLab(input: unknown): void {
 }
 
 if (import.meta.env.DEV || window.__TRACER_DEV__) {
-  window.tracer = { editorStore, parseTopology, loadLab };
+  window.tracer = { editorStore, parseTopology, loadLab, openWindow };
 }

@@ -1,8 +1,11 @@
+import { SettingsIcon } from 'lucide-react';
 import { HoverCard } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { describeModel, portRows, shortPortName, type PortRow } from '@/features/inspector/view';
+import { openWindow } from '@/features/inspector/windows';
 import type { DeviceId } from '@/model';
 import { useEditor } from '@/model/react';
+import { Button } from '@/ui/button';
 import { cn } from '@/ui/cn';
 
 const MAX_ROWS = 8;
@@ -58,6 +61,15 @@ function DeviceSummary({ device: id }: { device: DeviceId }) {
           + {hidden} more free {hidden === 1 ? 'port' : 'ports'}
         </p>
       )}
+      <Button
+        size="sm"
+        variant="ghost"
+        className="-mx-2 mt-1 -mb-1"
+        onClick={() => openWindow({ kind: 'device', id })}
+      >
+        <SettingsIcon />
+        Configure
+      </Button>
     </>
   );
 }

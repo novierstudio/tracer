@@ -68,7 +68,9 @@ export default function XtermView({ tty, autoFocus, hint = IOS_HINT }: XtermView
 
   const onAttach = useEffectEvent((term: Terminal) => {
     term.textarea?.setAttribute('aria-describedby', hintId);
-    if (autoFocus) term.focus();
+    // A frame later, since the font may already be loaded: then this runs inside the mousedown that
+    // picked the CLI tab, whose default action would move focus back to the tab.
+    if (autoFocus) requestAnimationFrame(() => term.focus());
   });
 
   useEffect(() => {

@@ -1,15 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
-
-const inspectorOf = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
 
 async function openSample(page: Page) {
   await page.addInitScript(() => {
@@ -28,10 +26,9 @@ async function openSample(page: Page) {
   }
 }
 
-/** Opens a PC's Command Prompt in the inspector, from whichever app it had open. */
+/** Opens a PC's Command Prompt in its config window, from whichever app it had open. */
 async function promptOf(page: Page, hostname: string) {
-  await device(page, hostname).locator('.device-tile').dblclick();
-  const inspector = inspectorOf(page);
+  const inspector = await openConfig(page, hostname);
   const back = inspector.getByRole('button', { name: 'Desktop', exact: true });
   await expect(inspector.getByRole('list', { name: 'Apps' }).or(back)).toBeVisible();
   if (await back.isVisible()) await back.click();
@@ -65,8 +62,7 @@ test('IPv6 with SLAAC: PCs on automatic form addresses from R1’s prefixes and 
   expect(pinged).toContain(`Replyfrom${formed}:bytes=32`);
   expect(pinged).toContain('Sent=4,Received=4,Lost=0');
 
-  await select(page, 'dev_isR1');
-  const inspector = inspectorOf(page);
+  const inspector = await openConfig(page, 'dev_isR1');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();

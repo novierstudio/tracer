@@ -15,10 +15,6 @@ export function deleteItems(
   editor.endGesture();
 }
 
-export function selectDevice(device: DeviceId) {
-  editorStore.getState().select({ devices: [device], links: [] });
-}
-
 function editInterface<I>(interfaces: Record<PortId, I>, port: PortId, edit: (current: I) => I) {
   const current = interfaces[port];
   return current === undefined ? interfaces : { ...interfaces, [port]: edit(current) };

@@ -36,7 +36,7 @@ import {
 import { formatShortcut } from '@/app/shell/shortcuts';
 import { findDeviceModel, type DeviceModelId } from '@/devices/catalog';
 import { useRegisterCommands } from '@/features/command/registry';
-import { openDeviceConsole } from '@/features/inspector/requests';
+import { openWindow } from '@/features/inspector/windows';
 import { ANNOTATION_DRAG_TYPE, DEVICE_DRAG_TYPE } from '@/features/palette/PalettePanel';
 import { TrafficOverlay } from '@/features/simulation/TrafficOverlay';
 import type { AnnotationId, AnnotationKind, DeviceId, LinkId } from '@/model';
@@ -95,7 +95,7 @@ const MINIMAP_SIZE = { width: 176, height: 112 };
 
 // React Flow reports what the user did; the store decides. Moves only come from drags, which a
 // gesture brackets into one undo step (arrow keys go through `nudge`), and resizes from resize
-// handles, which bracket theirs. Selection lives in the store for the inspector.
+// handles, which bracket theirs. Selection lives in the store.
 function applyNodeChanges(changes: NodeChange<CanvasNode>[]) {
   const { devices, annotations } = movesFrom(changes);
   const resizes = resizesFrom(changes);
@@ -170,12 +170,18 @@ const onNodeClick: NodeMouseHandler<CanvasNode> = (_, node) => {
   if (isDeviceId(node.id)) cableTool.getState().clickDevice(node.id);
 };
 
-// Double-click opens a device's CLI or Desktop, as the UI/UX doc has it, and edits an annotation's
-// text.
+// Double-click opens a device's config window, as Packet Tracer does. On an annotation it edits
+// the text in place, and a shape, which has none, opens its window.
 const onNodeDoubleClick: NodeMouseHandler<CanvasNode> = (_, node) => {
   if (cableTool.getState().step) return;
-  if (isDeviceId(node.id)) openDeviceConsole(node.id);
-  else if (isAnnotationId(node.id)) editText(node.id);
+  if (isDeviceId(node.id)) openWindow({ kind: 'device', id: node.id });
+  else if (isAnnotationId(node.id) && !editText(node.id)) {
+    openWindow({ kind: 'annotation', id: node.id });
+  }
+};
+
+const onEdgeDoubleClick = (_: MouseEvent, edge: CanvasEdge) => {
+  if (edge.type === 'cable') openWindow({ kind: 'link', id: edge.id as LinkId });
 };
 
 // Quick cable ends on another device's tile, which is a target handle while a drag is on.
@@ -393,6 +399,7 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
           onSelectionDragStop={endGesture}
           onNodeClick={onNodeClick}
           onNodeDoubleClick={onNodeDoubleClick}
+          onEdgeDoubleClick={onEdgeDoubleClick}
           onConnect={onConnect}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}

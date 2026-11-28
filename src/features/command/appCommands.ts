@@ -1,4 +1,5 @@
 import {
+  AppWindowIcon,
   InfoIcon,
   KeyboardIcon,
   MaximizeIcon,
@@ -7,15 +8,16 @@ import {
   PaletteIcon,
   PanelBottomIcon,
   PanelLeftIcon,
-  PanelRightIcon,
   PlayIcon,
   RadioIcon,
   SunIcon,
+  XIcon,
 } from 'lucide-react';
 import type { HelpDialog } from '@/app/shell/HelpDialogs';
 import type { ShortcutId } from '@/app/shell/shortcuts';
 import type { Mode } from '@/app/shell/TopBar';
 import { setThemePref } from '@/app/theme';
+import { canOpenSelected, closeAllWindows, windowStore } from '@/features/inspector/windows';
 import type { Command } from './registry';
 
 export type ShellActions = {
@@ -37,12 +39,22 @@ export function appCommands({ mode, runShortcut, openHelp }: ShellActions): Comm
       ...viaShortcut('togglePalette'),
     },
     {
-      id: 'view.toggleInspector',
-      title: 'Toggle inspector',
+      id: 'view.openConfig',
+      title: 'Open config',
       group: 'View',
-      keywords: ['right', 'panel', 'sidebar', 'properties'],
-      icon: PanelRightIcon,
-      ...viaShortcut('toggleInspector'),
+      keywords: ['window', 'inspector', 'properties', 'settings', 'cli', 'desktop'],
+      icon: AppWindowIcon,
+      enabled: canOpenSelected,
+      ...viaShortcut('openConfig'),
+    },
+    {
+      id: 'view.closeWindows',
+      title: 'Close all config windows',
+      group: 'View',
+      keywords: ['window', 'inspector', 'dismiss'],
+      icon: XIcon,
+      enabled: () => windowStore.getState().windows.length > 0,
+      run: closeAllWindows,
     },
     {
       id: 'view.toggleBottom',

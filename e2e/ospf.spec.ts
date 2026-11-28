@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page) {
@@ -33,8 +33,7 @@ test('the OSPF sample converges: R1 has FULL neighbours and O routes, and PC1 pi
   // The Gigabit links wait 8 simulated seconds before they elect a DR, then go FULL.
   await fastForward(page, 12);
 
-  await select(page, 'dev_otrR1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'R1');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();
@@ -52,9 +51,9 @@ test('the OSPF sample converges: R1 has FULL neighbours and O routes, and PC1 pi
   await expect.poll(shown).toContain(squeeze('O     192.168.3.0/24 [110/3] via 10.0.12.2'));
   await expect.poll(shown).toContain(squeeze('O     192.168.2.0/24 [110/2] via 10.0.12.2'));
 
-  await device(page, 'PC1').locator('.device-tile').dblclick();
-  await inspector.getByRole('button', { name: /Command Prompt/ }).click();
-  const prompt = terminalIn(page, inspector);
+  const pc = await openConfig(page, 'PC1');
+  await pc.getByRole('button', { name: /Command Prompt/ }).click();
+  const prompt = terminalIn(page, pc);
   await expect.poll(prompt.lastRow).toBe('C:\\>');
   await page.keyboard.type('tracert 192.168.3.10');
   await page.keyboard.press('Enter');
