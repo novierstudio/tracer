@@ -1,12 +1,12 @@
-import { openConsole } from '@/cli';
 import type { DeviceId } from '@/model';
 import { editorStore, type EditorStore } from '@/model/store';
 import type { SimClient } from '@/engine/client';
-import { createVtyRegistry, deviceStack, type VtyRegistry } from './remote';
+import { consoleLine, type ConsoleLine } from './console';
+import { createVtyRegistry, type VtyRegistry } from './remote';
 import type { EngineLink, SimLink } from './session';
-import { createTty, type Tty } from './tty';
+import { createTty, type LineTty, type Tty } from './tty';
 
-/** One console per router or switch, kept while the device exists. */
+/** One console per router, switch or ASA, kept while the device exists. */
 export interface ConsoleRegistry {
   /** The device's console, opened on first use. Undefined for a host or a missing device. */
   get(device: DeviceId): Tty | undefined;
@@ -21,22 +21,30 @@ export function createConsoleRegistry(
   engine?: EngineLink,
   vty: VtyRegistry = createVtyRegistry(),
 ): ConsoleRegistry {
-  const ttys = new Map<DeviceId, Tty>();
+  const consoles = new Map<DeviceId, { tty: LineTty; line: ConsoleLine; powered: boolean }>();
   store.subscribe(({ topology }) => {
-    for (const id of ttys.keys()) if (!(id in topology.devices)) ttys.delete(id);
+    for (const [id, open] of consoles) {
+      const device = topology.devices[id];
+      if (!device) {
+        consoles.delete(id);
+        continue;
+      }
+      if (device.powered === open.powered) continue;
+      open.powered = device.powered;
+      open.tty.restart(open.line.power(device.powered));
+    }
   });
   return {
     get(id) {
-      const open = ttys.get(id);
-      if (open) return open;
+      const open = consoles.get(id);
+      if (open) return open.tty;
       const device = store.getState().topology.devices[id];
       if (device?.kind !== 'router' && device?.kind !== 'switch' && device?.kind !== 'firewall') {
         return undefined;
       }
-      const { session, greeting } = openConsole(device);
-      const stack = deviceStack({ store, engine, vty }, { id, session });
-      const tty = createTty(stack.session, greeting);
-      ttys.set(id, tty);
+      const line = consoleLine({ store, engine, vty }, id);
+      const tty = createTty(line.session, line.greeting);
+      consoles.set(id, { tty, line, powered: device.powered });
       return tty;
     },
   };

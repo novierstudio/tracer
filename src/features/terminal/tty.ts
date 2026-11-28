@@ -5,6 +5,7 @@ import {
   initialState,
   interject,
   reduce,
+  restart,
   type Input,
   type LineState,
 } from './discipline';
@@ -32,6 +33,12 @@ export interface Tty {
   subscribe(write: (out: string) => void): () => void;
 }
 
+/** A Tty on a device's line, which the device can cut off by powering off or on. */
+export interface LineTty extends Tty {
+  /** Drops the line being typed and any output still coming, then prints `lines` and the prompt. */
+  restart(lines: readonly string[]): void;
+}
+
 /** Ctrl+C, and Ctrl+Shift+6, the IOS escape sequence. Either aborts a streaming command. */
 const ABORT_KEYS = ['\x03', '\x1e'];
 const hasAbortKey = (data: string) => ABORT_KEYS.some((key) => data.includes(key));
@@ -44,7 +51,7 @@ export function trimTranscript(transcript: string): string {
   return cut === -1 ? transcript.slice(-TRANSCRIPT_LIMIT) : transcript.slice(cut + 2);
 }
 
-export function createTty(session: TerminalSession, greeting: readonly string[] = []): Tty {
+export function createTty(session: TerminalSession, greeting: readonly string[] = []): LineTty {
   let line = initialState(80, 24);
   let transcript = greeting.map((text) => `${text}\r\n`).join('') + session.prompt;
   const views = new Set<(out: string) => void>();
@@ -52,6 +59,8 @@ export function createTty(session: TerminalSession, greeting: readonly string[] 
   let held: Input[] | undefined;
   /** The stream writing a line's output now, such as a ping. */
   let streaming: OutputStream | undefined;
+  /** Counts restarts. Output a line was waiting on before the last one is not shown. */
+  let epoch = 0;
 
   const write = (out: string) => {
     if (!out) return;
@@ -66,8 +75,10 @@ export function createTty(session: TerminalSession, greeting: readonly string[] 
     if (!step.pending) return;
     held = [...step.rest];
     const { pending } = step;
-    const output = isStream(pending) ? stream(pending) : pending.catch(() => []);
+    const started = epoch;
+    const output = isStream(pending) ? stream(pending, started) : pending.catch(() => []);
     void output.then((lines) => {
+      if (started !== epoch) return;
       const queued = held ?? [];
       held = undefined;
       run([{ kind: 'output', lines }, ...queued]);
@@ -75,13 +86,15 @@ export function createTty(session: TerminalSession, greeting: readonly string[] 
   };
 
   /** Writes the stream's pieces as they come, and gives no lines to print after them. */
-  const stream = (output: OutputStream): Promise<readonly string[]> => {
+  const stream = (output: OutputStream, started: number): Promise<readonly string[]> => {
     streaming = output;
     return output
-      .start((text) => write(text.replaceAll('\n', '\r\n')))
+      .start((text) => {
+        if (started === epoch) write(text.replaceAll('\n', '\r\n'));
+      })
       .catch(() => {})
       .then(() => {
-        streaming = undefined;
+        if (streaming === output) streaming = undefined;
         return [];
       });
   };
@@ -108,9 +121,20 @@ export function createTty(session: TerminalSession, greeting: readonly string[] 
       }
     },
     log(lines) {
+      // A line that reads nothing belongs to a device that is off, which logs nothing.
+      if (session.input === 'none') return;
       // While a command's output or a --More-- page is on screen, the message follows it as is.
       if (held || line.more) write(lines.map((text) => `\r\n${text}`).join('') + '\r\n');
       else write(interject(session, line, lines));
+    },
+    restart(lines) {
+      epoch += 1;
+      streaming?.abort();
+      streaming = undefined;
+      held = undefined;
+      const step = restart(session, line, lines);
+      line = step.state;
+      write(step.out);
     },
     subscribe(write) {
       views.add(write);

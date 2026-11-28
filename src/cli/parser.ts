@@ -15,6 +15,11 @@ export interface ParsedCommand<Ctx> {
   readonly command: string;
   readonly negated: boolean;
   readonly args: Readonly<Record<string, unknown>>;
+  /**
+   * The column of the first argument, where IOS puts the caret when the device refuses one, such
+   * as an interface it does not have. Undefined for a command of keywords alone.
+   */
+  readonly argsAt: number | undefined;
   /** The mode after the command runs. A `do` command leaves the mode alone. */
   readonly mode: Mode;
   /** Runs the handler and returns its output lines. */
@@ -47,6 +52,7 @@ interface Position<Ctx> {
   /** The mode the command resolves in. It is privileged EXEC after `do`. */
   readonly scope: Mode;
   readonly args: Readonly<Record<string, unknown>>;
+  readonly argsAt: number | undefined;
 }
 
 type Walk<Ctx> =
@@ -79,7 +85,15 @@ function start<Ctx>(tree: CommandTree<Ctx>, mode: Mode): Position<Ctx> {
     ...(isConfigMode(mode) ? [tree.doNode] : []),
   ];
   const next = [...roots, ...prefixes];
-  return { node: undefined, next, negated: false, viaDo: false, scope: mode, args: {} };
+  return {
+    node: undefined,
+    next,
+    negated: false,
+    viaDo: false,
+    scope: mode,
+    args: {},
+    argsAt: undefined,
+  };
 }
 
 function advance<Ctx>(
@@ -87,6 +101,7 @@ function advance<Ctx>(
   at: Position<Ctx>,
   node: TrieNode<Ctx>,
   value: unknown,
+  column: number,
 ): Position<Ctx> {
   if (node === tree.noNode) {
     return { ...at, node, negated: true, next: rootsOf(tree, at.scope).filter((n) => n.negatable) };
@@ -95,9 +110,10 @@ function advance<Ctx>(
     return { ...at, node, viaDo: true, scope: PRIV_EXEC, next: rootsOf(tree, PRIV_EXEC) };
   }
   const { segment, children } = node;
-  const args = segment.kind === 'param' ? { ...at.args, [segment.name]: value } : at.args;
   const next = at.negated ? children.filter((n) => n.negatable) : children;
-  return { ...at, node, args, next };
+  if (segment.kind === 'keyword') return { ...at, node, next };
+  const args = { ...at.args, [segment.name]: value };
+  return { ...at, node, args, argsAt: at.argsAt ?? column, next };
 }
 
 function commonPrefixLength(a: string, b: string): number {
@@ -157,7 +173,7 @@ function walk<Ctx>(
   for (let token = tokens[index]; token; token = tokens[index]) {
     const result = step(at.next, line, tokens, index, token);
     if (result.kind === 'error') return result;
-    at = advance(tree, at, result.node, result.value);
+    at = advance(tree, at, result.node, result.value, token.start);
     index = result.next;
   }
   return { kind: 'ok', at };
@@ -188,12 +204,13 @@ function parseIn<Ctx>(line: string, mode: Mode, tree: CommandTree<Ctx>): ParseRe
   const { at } = result;
   const terminal = terminalAt(at);
   if (!terminal) return { kind: 'error', error: { kind: 'incomplete' } };
-  const { negated, viaDo, scope, args } = at;
+  const { negated, viaDo, scope, args, argsAt } = at;
   return {
     kind: 'command',
     command: terminal.command,
     negated,
     args,
+    argsAt,
     mode: viaDo || !terminal.to ? mode : terminal.to(args, scope),
     execute: (ctx) => terminal.run?.(args, ctx, scope) ?? [],
   };

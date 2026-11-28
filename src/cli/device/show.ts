@@ -549,18 +549,22 @@ const PORT_LABEL: Record<Port['kind'], [singular: string, plural: string]> = {
   phone: ['Voice port', 'Voice ports'],
 };
 
-export function showVersion(device: IosDevice): string[] {
+/** The processor and its interfaces, as `show version` and the boot messages list them. */
+export function hardwareLines(device: IosDevice): string[] {
   const counts = new Map<Port['kind'], number>();
   for (const port of device.ports) counts.set(port.kind, (counts.get(port.kind) ?? 0) + 1);
   const hardware = [...counts].map(([kind, n]) => `${n} ${PORT_LABEL[kind][n === 1 ? 0 : 1]}`);
+  return [`${device.model} (${device.kind}) processor`, ...hardware];
+}
+
+export function showVersion(device: IosDevice): string[] {
   return [
     IOS_SOFTWARE,
     '',
     `${device.config.hostname} uptime is 0 minutes`,
     'System returned to ROM by power-on',
     '',
-    `${device.model} (${device.kind}) processor`,
-    ...hardware,
+    ...hardwareLines(device),
     '',
     'Configuration register is 0x2102',
   ];

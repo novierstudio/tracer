@@ -9,7 +9,7 @@ import type { CliDevice } from '../device/context';
 import { bindQuery, type EngineQuery, type EngineStream } from '../device/query';
 import type { DeviceSession, SessionResult } from '../device/session';
 import { asaCommands } from './commands';
-import type { AsaContext, AsaDevice, AsaPending } from './context';
+import { ASA_INVALID, type AsaContext, type AsaDevice, type AsaPending } from './context';
 
 const ASA_TREE = buildTree<AsaContext>(asaCommands);
 
@@ -87,7 +87,11 @@ function step(device: AsaDevice, state: State, line: string, width = 0): Step {
     output = parsed.execute(context);
   });
   if (effects.rejected !== undefined) {
-    return { device, state, output: [effects.rejected], failed: true };
+    const output =
+      effects.rejected === ASA_INVALID
+        ? asaError(formatError({ kind: 'invalid', column: parsed.argsAt ?? 0 }, width))
+        : [effects.rejected];
+    return { device, state, output, failed: true };
   }
   if (effects.asked) {
     return { device: next, state: { mode: state.mode, pending: effects.asked }, output };
@@ -122,6 +126,7 @@ export function createAsaSession(start: State = { mode: USER_EXEC }): DeviceSess
     get readingPassword() {
       return state.pending !== undefined;
     },
+    closed: false,
     line: { kind: 'console' },
     prompt: (device) => {
       const found = asa(device);

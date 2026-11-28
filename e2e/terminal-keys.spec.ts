@@ -170,7 +170,9 @@ test('lines pasted into a Command Prompt all run', async ({ page, context }) => 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const terminal = await open(page, 'dev_PC1');
   await expect.poll(terminal.lastRow).toBe('C:\\>');
-  await page.evaluate(() => navigator.clipboard.writeText('ipconfig\ncls\nipconfig\ncls\narp -a\n'));
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('ipconfig\ncls\nipconfig\ncls\narp -a\n'),
+  );
   await page.keyboard.press('ControlOrMeta+V');
   // Each line waits for the one before it: the last `cls` leaves only `arp -a` on screen.
   await expect.poll(async () => (await terminal.rows()).at(0)).toBe('C:\\>arp -a');

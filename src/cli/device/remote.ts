@@ -399,7 +399,7 @@ function sessionCommands() {
       modes: EXEC,
       path: [keyword('logout', 'Exit from the EXEC')],
       run: (_a, ctx) => {
-        if (ctx.line.kind === 'vty') ctx.disconnect();
+        ctx.disconnect();
         return NOTHING;
       },
     }),

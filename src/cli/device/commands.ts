@@ -366,7 +366,7 @@ export const commonCommands = [
     path: [keyword('exit', 'Exit from the EXEC')],
     to: USER_EXEC,
     run: (_a, ctx) => {
-      if (ctx.line.kind === 'vty') ctx.disconnect();
+      ctx.disconnect();
       return NOTHING;
     },
   }),

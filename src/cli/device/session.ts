@@ -2,6 +2,7 @@ import { produce, type Draft } from 'immer';
 import {
   DEFAULT_ROUTER_HOSTNAME,
   DEFAULT_SWITCH_HOSTNAME,
+  IOS_SOFTWARE,
   VlanId,
   VTY_LINE_COUNT,
   type ConfigUpdate,
@@ -18,6 +19,7 @@ import { routerCommands, switchCommands } from './commands';
 import { multilayerCommands } from './layer3';
 import {
   CONSOLE_LINE,
+  INVALID_INPUT,
   type DeviceContext,
   type CliDevice,
   type IosDevice,
@@ -34,7 +36,7 @@ import { applyModifier, pipeComplete, pipeHelp, readPipe } from './pipe';
 import { bindQuery, mapQuery, type EngineQuery, type EngineStream } from './query';
 import { continueKeys, rsaPrompt, verifyUser } from './remote';
 import { configuredMessage } from './servicesConfig';
-import { blankLine } from './show';
+import { blankLine, hardwareLines } from './show';
 import { createAsaSession } from '../asa/session';
 
 const ROUTER_TREE = buildTree<RouterContext>(routerCommands);
@@ -52,8 +54,11 @@ export type Outcome =
   | { readonly kind: 'done' }
   /** The parser did not accept the line. */
   | { readonly kind: 'invalid'; readonly error: CliError }
-  /** The line parsed, but the device refused it, such as an interface it does not have. */
-  | { readonly kind: 'rejected'; readonly message: string };
+  /**
+   * The line parsed, but the device refused it, such as an interface it does not have. `column` is
+   * where the caret goes when the message is IOS's invalid input.
+   */
+  | { readonly kind: 'rejected'; readonly message: string; readonly column: number };
 
 interface Step<D extends IosDevice> {
   readonly device: D;
@@ -257,7 +262,12 @@ function stepWith<D extends IosDevice>(
     output = parsed.execute(context as ContextFor<D>);
   });
   if (effects.rejected !== undefined) {
-    return { device, state, output: [], outcome: { kind: 'rejected', message: effects.rejected } };
+    const outcome: Outcome = {
+      kind: 'rejected',
+      message: effects.rejected,
+      column: parsed.argsAt ?? 0,
+    };
+    return { device, state, output: [], outcome };
   }
   if (effects.asked) {
     return {
@@ -462,6 +472,13 @@ export interface DeviceSession {
   readonly line: SessionLine;
   /** The session is reading a password: the terminal must not echo the line. */
   readonly readingPassword: boolean;
+  /** A line has ended the session, as `exit` in EXEC does. It runs nothing more. */
+  readonly closed: boolean;
+  /**
+   * The lines Up and Down recall now: IOS keeps EXEC and config lines apart. Undefined when the
+   * session keeps none, and the terminal keeps its own.
+   */
+  readonly history?: readonly string[];
   prompt(device: CliDevice): string;
   run(device: CliDevice, line: string): SessionResult;
   /** The `?` output for the text before the `?`. */
@@ -476,6 +493,27 @@ const iosOf = (device: CliDevice): IosDevice | undefined =>
 const treeOf = (device: IosDevice): CommandTree<never> =>
   (device.kind === 'router' ? ROUTER_TREE : SWITCH_TREE) as CommandTree<never>;
 
+/**
+ * The first word of an EXEC line, when it is no command: IOS takes it for a host to Telnet to.
+ * An address is left to the parser.
+ */
+function unknownWord(line: string, error: CliError): string | undefined {
+  const first = /\S+/.exec(line);
+  if (!first || error.kind !== 'invalid' || error.column >= first.index + first[0].length) {
+    return undefined;
+  }
+  return /^[\d.]+$/.test(first[0]) ? undefined : first[0];
+}
+
+/** What IOS prints when it fails to resolve `name`, asking DNS unless `no ip domain-lookup`. */
+function lookUp(device: IosDevice, name: string): string[] {
+  const asked = device.config.domainLookup ? '...domain server (255.255.255.255)' : '';
+  return [
+    `Translating "${name}"${asked}`,
+    '% Unknown command or computer name, or unable to find computer address',
+  ];
+}
+
 /** IOS keeps the last 10 lines of each history by default (`terminal history size 10`). */
 const HISTORY_SIZE = 10;
 
@@ -484,11 +522,13 @@ export function createDeviceSession(
   line: SessionLine = CONSOLE_LINE,
 ): DeviceSession {
   let state = start;
+  let closed = false;
   // IOS keeps EXEC and config lines apart, so `show history` in EXEC lists only EXEC lines.
   const histories = { exec: [] as readonly string[], config: [] as readonly string[] };
+  const historyKind = () => (isConfigMode(state.mode) ? 'config' : 'exec');
   /** Records a typed line in its mode's history and returns that history. */
   const remember = (line: string): readonly string[] => {
-    const kind = isConfigMode(state.mode) ? 'config' : 'exec';
+    const kind = historyKind();
     if (state.pending || line.trim() === '') return histories[kind];
     histories[kind] = [...histories[kind], line.trim()].slice(-HISTORY_SIZE);
     return histories[kind];
@@ -512,6 +552,12 @@ export function createDeviceSession(
     get readingPassword() {
       return readingPassword();
     },
+    get closed() {
+      return closed;
+    },
+    get history() {
+      return histories[historyKind()];
+    },
     line,
     prompt: (cli) => {
       const device = iosOf(cli);
@@ -519,7 +565,7 @@ export function createDeviceSession(
     },
     run(cli, text) {
       const device = iosOf(cli);
-      if (!device) return { output: [], update: undefined };
+      if (!device || closed) return { output: [], update: undefined };
       const width = promptOf(device).length;
       const history = remember(text);
       const piped = state.pending
@@ -530,6 +576,7 @@ export function createDeviceSession(
       const before = state.mode;
       const result = step(device, state, command, history, line);
       state = result.state;
+      closed = result.disconnect === true;
       const update = result.device === device ? undefined : toConfigUpdate(result.device);
       switch (result.outcome.kind) {
         case 'done': {
@@ -550,10 +597,18 @@ export function createDeviceSession(
           const query = result.query && mapQuery(result.query, filter);
           return { output: filter(result.output), update, ...(query && { query }) };
         }
-        case 'invalid':
+        case 'invalid': {
+          const unknown = isConfigMode(before)
+            ? undefined
+            : unknownWord(command, result.outcome.error);
+          if (unknown !== undefined) return { output: lookUp(device, unknown), update };
           return { output: formatError(result.outcome.error, width), update };
-        case 'rejected':
-          return { output: [result.outcome.message], update };
+        }
+        case 'rejected': {
+          const { message, column } = result.outcome;
+          if (message !== INVALID_INPUT) return { output: [message], update };
+          return { output: formatError({ kind: 'invalid', column }, width), update };
+        }
       }
     },
     help(cli, line) {
@@ -607,6 +662,21 @@ export function openConsole(device: CliDevice): Console {
   const greeting = [...bannerOf(device), ...(pending ? ['', 'User Access Verification', ''] : [])];
   const session = createDeviceSession({ mode: USER_EXEC, ...(pending && { pending }) });
   return { session, greeting };
+}
+
+/**
+ * What a console prints as the device boots. An IOS console then waits for Return before it
+ * starts a session; an ASA's starts at once.
+ */
+export function bootMessages(device: CliDevice): readonly string[] {
+  if (device.kind === 'firewall') return ['', "Type help or '?' for a list of available commands."];
+  return ['', IOS_SOFTWARE, '', ...hardwareLines(device), '', '', 'Press RETURN to get started!'];
+}
+
+/** What a console prints when its session ends, as `exit` in EXEC ends it, then waits for Return. */
+export function logoutMessages(device: CliDevice): readonly string[] {
+  const available = `${device.config.hostname} con0 is now available`;
+  return ['', available, '', '', '', '', '', 'Press RETURN to get started.'];
 }
 
 /** A vty session, or the lines the device sends before it hangs up. */
