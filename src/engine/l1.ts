@@ -6,12 +6,15 @@ function adminUp(device: Device, port: PortId): boolean {
   switch (device.kind) {
     case 'router':
     case 'switch':
+    case 'firewall':
       return device.config.interfaces[port]?.shutdown === false;
     case 'pc':
     case 'server':
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'cloud':
+    case 'modem':
       return true;
     default: {
       const exhaustive: never = device;

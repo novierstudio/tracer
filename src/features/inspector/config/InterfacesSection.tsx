@@ -213,7 +213,7 @@ function parseForm(entry: Entry, form: Form): Result<InterfaceSettings, FormErro
   const next: InterfaceSettings = { shutdown: settings.shutdown };
   if (description) next.description = description;
   if (address.value) next.ipv4 = address.value;
-  if (port && port.kind !== 'serial') {
+  if (port && 'mac' in port) {
     if (form.speed !== 'auto') next.speed = Number(form.speed) as 10 | 100 | 1000;
     if (form.duplex !== 'auto') next.duplex = form.duplex as 'full' | 'half';
   }
@@ -270,7 +270,7 @@ function InterfaceForm({
     if (refused) setErrors({ form: refused });
   };
 
-  const ethernet = port !== undefined && port.kind !== 'serial';
+  const ethernet = port !== undefined && 'mac' in port;
   const serial = port?.kind === 'serial';
 
   return (

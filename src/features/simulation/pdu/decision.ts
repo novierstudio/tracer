@@ -326,7 +326,13 @@ export function ownAddresses(device: Device): Ipv4Address[] {
   switch (device.kind) {
     case 'hub':
     case 'accessPoint':
+    case 'cloud':
+    case 'modem':
       return [];
+    case 'firewall':
+      return Object.values(device.config.interfaces).flatMap((iface) =>
+        iface?.ipv4 ? [iface.ipv4.address] : [],
+      );
     case 'wirelessRouter': {
       const { wan, lan } = device.config;
       return wan.mode === 'static' && wan.address
@@ -354,7 +360,7 @@ export function ownAddresses(device: Device): Ipv4Address[] {
 }
 
 const ownMac = (device: Device, mac: MacAddress) =>
-  device.ports.some((port) => port.kind !== 'serial' && port.mac === mac);
+  device.ports.some((port) => 'mac' in port && port.mac === mac);
 
 /** The HSRP groups configured on the device's interfaces, with each one's version. */
 function hsrpGroups(device: Device): { group: number; version: 1 | 2 }[] {
@@ -702,7 +708,7 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'server': {
       const { ipv6 } = device.config;
       const linkLocals = device.ports.flatMap((port) =>
-        port.kind === 'serial' ? [] : [linkLocalOf(port.mac)],
+        'mac' in port ? [linkLocalOf(port.mac)] : [],
       );
       return ipv6?.mode === 'static' && ipv6.address
         ? [...linkLocals, ipv6.address.address]
@@ -725,6 +731,9 @@ function ownIpv6Addresses(device: Device): Ipv6Address[] {
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'firewall':
+    case 'cloud':
+    case 'modem':
       return [];
   }
 }

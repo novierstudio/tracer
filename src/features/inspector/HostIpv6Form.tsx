@@ -150,7 +150,7 @@ export function HostIpv6Form({
   const [errors, setErrors] = useState<Errors>({});
   const id = useId();
   const form = draft ?? formFrom(config.ipv6);
-  const port = device.ports.find((candidate) => candidate.kind !== 'serial');
+  const port = device.ports.find((candidate) => 'mac' in candidate);
 
   const edit = (patch: Partial<Form>) => {
     setDraft({ ...form, ...patch });

@@ -7,11 +7,11 @@ type Host = Extract<Device, { kind: 'pc' | 'server' }>;
 export const isHost = (device: Device): device is Host =>
   device.kind === 'pc' || device.kind === 'server';
 
-type EthernetPort = Exclude<Port, { kind: 'serial' }>;
+type EthernetPort = Exclude<Port, { kind: 'serial' | 'modem' | 'coaxial' }>;
 
 /** A host's address belongs to its first Ethernet port, or to its wireless NIC. */
 export const hostPort = (device: Host): EthernetPort | undefined =>
-  device.ports.find((port): port is EthernetPort => port.kind !== 'serial');
+  device.ports.find((port): port is EthernetPort => 'mac' in port);
 
 /**
  * The port a device addresses as a host does, statically or by DHCP, with the settings for it:
@@ -24,7 +24,7 @@ export function addressedPort(device: Device): { port: EthernetPort; ipv4: HostI
   }
   if (device.kind !== 'wirelessRouter') return undefined;
   const port = device.ports.find((candidate) => candidate.id === WAN_PORT);
-  return port && port.kind !== 'serial' ? { port, ipv4: device.config.wan } : undefined;
+  return port && 'mac' in port ? { port, ipv4: device.config.wan } : undefined;
 }
 
 /**

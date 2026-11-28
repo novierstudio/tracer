@@ -161,7 +161,7 @@ function labBuilder(id: string) {
       add(name, 'laptop', x, y, (device) => {
         if (device.kind !== 'pc') throw new Error(`${name} is not a PC`);
         const [card] = device.ports;
-        if (!card || card.kind === 'serial') throw new Error(`${name} has no Ethernet card`);
+        if (!card || !('mac' in card)) throw new Error(`${name} has no Ethernet card`);
         device.ports = [{ kind: 'wireless', id: PortId.parse('Wireless0'), mac: card.mac }];
         device.config.ipv4 = { mode: 'dhcp' };
         if (join) {

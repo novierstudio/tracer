@@ -172,7 +172,7 @@ const upTrunks = (ctx: DeviceContext, device: Switch) =>
 
 function sendOn(ctx: DeviceContext, port: PortId, payloads: readonly VtpPdu[]) {
   const hardware = ctx.device.ports.find((candidate) => candidate.id === port);
-  if (!hardware || hardware.kind === 'serial') return;
+  if (!hardware || !('mac' in hardware)) return;
   for (const payload of payloads) {
     ctx.send(port, { kind: 'ethernet', dst: CDP_MAC, src: hardware.mac, payload });
   }

@@ -21,6 +21,9 @@ export const ARP_TIMEOUT: Record<DeviceKind, SimDuration> = {
   pc: ms(2 * 60_000),
   server: ms(2 * 60_000),
   wirelessRouter: ms(4 * 60 * 60_000),
+  firewall: ms(4 * 60 * 60_000),
+  cloud: ms(0),
+  modem: ms(0),
   // A hub and an access point run no IP.
   hub: ms(0),
   accessPoint: ms(0),

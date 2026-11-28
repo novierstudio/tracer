@@ -115,8 +115,16 @@ function configuredRoutes(
         ? [{ prefix: DEFAULT_ROUTE, nextHop: { kind: 'address', address: gateway } }]
         : [];
     }
+    case 'firewall':
+      return device.config.routes.map((route) => ({
+        prefix: route.prefix,
+        nextHop: { kind: 'address', address: route.nextHop },
+        ...(route.distance !== undefined && { distance: route.distance }),
+      }));
     case 'hub':
     case 'accessPoint':
+    case 'cloud':
+    case 'modem':
       return [];
     default: {
       const exhaustive: never = device;

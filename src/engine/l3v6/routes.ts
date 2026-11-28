@@ -55,6 +55,9 @@ function configuredRoutes(
     case 'hub':
     case 'accessPoint':
     case 'wirelessRouter':
+    case 'firewall':
+    case 'cloud':
+    case 'modem':
       return [];
     default: {
       const exhaustive: never = device;

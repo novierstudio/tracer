@@ -242,7 +242,7 @@ function addressProblem(
   return undefined;
 }
 
-const isEthernet = (port: Port | undefined) => port !== undefined && port.kind !== 'serial';
+const isEthernet = (port: Port | undefined) => port !== undefined && 'mac' in port;
 
 const SUBINTERFACE_NEEDS_VLAN =
   '% Configuring IP routing on a LAN subinterface is only allowed if that subinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q, or ISL vLAN.';

@@ -93,7 +93,7 @@ function addressOf(device: IosDevice, port: PortId): Ipv4Address | undefined {
   return (own.find(usable) ?? first.find(usable))?.ipv4?.address;
 }
 
-type EthernetPort = Exclude<Port, { kind: 'serial' }>;
+type EthernetPort = Exclude<Port, { kind: 'serial' | 'modem' | 'coaxial' }>;
 
 /** How each protocol is configured, what it sends and how it reads what it hears. */
 type Protocol<P extends CdpPacket | LldpPacket, T extends Port> = {
@@ -153,9 +153,9 @@ const CDP: Protocol<CdpPacket, Port> = {
     };
   },
   frame: (port, payload) =>
-    port.kind === 'serial'
-      ? { kind: 'hdlc', payload }
-      : { kind: 'ethernet', dst: CDP_MAC, src: port.mac, payload },
+    'mac' in port
+      ? { kind: 'ethernet', dst: CDP_MAC, src: port.mac, payload }
+      : { kind: 'hdlc', payload },
   read: (frame) =>
     (frame.kind === 'hdlc' || (frame.kind === 'ethernet' && frame.dst === CDP_MAC)) &&
     frame.payload.kind === 'cdp'
@@ -172,7 +172,7 @@ const LLDP: Protocol<LldpPacket, EthernetPort> = {
   id: 'lldp',
   mac: LLDP_MAC,
   state: (ctx) => ctx.state.lldp,
-  accepts: (port): port is EthernetPort => port.kind !== 'serial',
+  accepts: (port): port is EthernetPort => 'mac' in port,
   sends: (device, port) => lldpOn(device, port, 'lldpTransmit'),
   hears: (device, port) => lldpOn(device, port, 'lldpReceive'),
   period: (ctx) => (ctx.settings.routingTimers === 'fast' ? FAST_PERIOD : seconds(LLDP_TIMER)),

@@ -228,8 +228,8 @@ export const ipv6Enabled = (config: Ipv6InterfaceConfig | undefined): boolean =>
  */
 export function eui64Mac(ports: readonly Port[], port?: string): MacAddress | undefined {
   const own = ports.find((candidate) => candidate.id === port);
-  if (own && own.kind !== 'serial') return own.mac;
-  for (const candidate of ports) if (candidate.kind !== 'serial') return candidate.mac;
+  if (own && 'mac' in own) return own.mac;
+  for (const candidate of ports) if ('mac' in candidate) return candidate.mac;
   return undefined;
 }
 

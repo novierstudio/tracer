@@ -74,6 +74,9 @@ const KIND_NAME: Record<DeviceKind, string> = {
   hub: 'hub',
   accessPoint: 'access point',
   wirelessRouter: 'wireless router',
+  firewall: 'firewall',
+  cloud: 'cloud',
+  modem: 'modem',
 };
 
 const CABLE_NAME: Record<Cable, string> = {
@@ -82,6 +85,8 @@ const CABLE_NAME: Record<Cable, string> = {
   fiber: 'fiber',
   serial: 'serial',
   console: 'console',
+  phone: 'phone',
+  coaxial: 'coaxial',
 };
 
 const FIELD_NAME = { ipv4: 'IPv4 address', gateway: 'gateway', dns: 'DNS server' } as const;

@@ -4,6 +4,7 @@
 import {
   DEFAULT_HOME_ROUTER,
   DEFAULT_RADIO,
+  factoryAsaConfig,
   consolePortOf,
   createIdSource,
   emptyTopology,
@@ -127,7 +128,18 @@ const DEVICE_KINDS = new Map<string, KindRule>([
   ['Hub', { kind: 'hub', approximated: false, model: 'hub' }],
   ['AccessPoint', { kind: 'accessPoint', approximated: true, model: 'access-point' }],
   ['WirelessRouter', { kind: 'wirelessRouter', approximated: true, model: 'wireless-router' }],
+  // An ASA's model says which: a 5506-X, or else a 5505. Its running-config replays on Tracer's
+  // ASA command set.
+  ['ASA', { kind: 'firewall', approximated: false, model: 'asa-5505' }],
+  // The cloud's Frame Relay and DSL or cable settings are not read: it ships empty.
+  ['Cloud', { kind: 'cloud', approximated: true, model: 'cloud-pt' }],
+  ['DslModem', { kind: 'modem', approximated: false, model: 'dsl-modem-pt' }],
+  ['CableModem', { kind: 'modem', approximated: false, model: 'cable-modem-pt' }],
 ]);
+
+/** The Tracer model a device maps to: the rule's, but a 5506-X for an ASA whose model says so. */
+const modelOf = (pt: PtDevice, rule: KindRule): DeviceModelId | undefined =>
+  rule.kind === 'firewall' && /5506/.test(pt.model) ? 'asa-5506-x' : rule.model;
 
 const KIND_LABEL: Record<DeviceKind, string> = {
   router: 'Router',
@@ -137,6 +149,9 @@ const KIND_LABEL: Record<DeviceKind, string> = {
   hub: 'Hub',
   accessPoint: 'Access point',
   wirelessRouter: 'Wireless router',
+  firewall: 'Firewall',
+  cloud: 'Cloud',
+  modem: 'Modem',
 };
 
 // The interface name prefix of each PORT/TYPE.
@@ -170,6 +185,8 @@ const CABLES = new Map<string, Cable>([
   // A console cable is a rollover cable.
   ['eRollOver', 'console'],
   ['eConsole', 'console'],
+  ['ePhone', 'phone'],
+  ['eCoaxial', 'coaxial'],
 ]);
 
 /** How Packet Tracer names the management ports a console cable plugs into. */
@@ -285,7 +302,8 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
   }
 
   // A hub's, an access point's and a home router's ports are its Tracer model's, in order.
-  const model = rule.model && kind !== 'switch' ? findDeviceModel(rule.model) : undefined;
+  const modelId = modelOf(pt, rule);
+  const model = modelId && kind !== 'switch' ? findDeviceModel(modelId) : undefined;
   const named = model
     ? model.ports.map((port) => port.id)
     : kind === 'router' || kind === 'switch'
@@ -307,7 +325,7 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
     }
     const mac = () => macAddress(ptPort, id, portId.data, ctx);
     const port: Port =
-      portKind === 'serial'
+      portKind === 'serial' || portKind === 'modem' || portKind === 'coaxial'
         ? { kind: portKind, id: portId.data }
         : portKind === 'wireless'
           ? { kind: portKind, id: portId.data, mac: mac() }
@@ -322,7 +340,7 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
 
   const fields = {
     id,
-    model: rule.model ?? (pt.model || pt.type),
+    model: modelId ?? (pt.model || pt.type),
     position,
     powered: pt.power,
     ports: ports.map(({ port }) => port),
@@ -336,6 +354,9 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
     }
     return { ...device, config: { ...replayed, hostname } };
   };
+
+  // Replaced by the ASA command set's replay once it lands.
+  const replayAsa = (device: Extract<Device, { kind: 'firewall' }>) => device;
 
   let device: Device;
   switch (kind) {
@@ -387,6 +408,15 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       break;
     case 'wirelessRouter':
       device = { ...fields, kind, config: { ...DEFAULT_HOME_ROUTER, hostname } };
+      break;
+    case 'firewall':
+      device = replayAsa({ ...fields, kind, config: factoryAsaConfig(hostname, fields.ports) });
+      break;
+    case 'cloud':
+      device = { ...fields, kind, config: { hostname, frameRelay: [], bridges: [] } };
+      break;
+    case 'modem':
+      device = { ...fields, kind, config: { hostname } };
       break;
     default: {
       const exhaustive: never = kind;

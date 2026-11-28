@@ -497,6 +497,8 @@ const PORT_LABEL: Record<Port['kind'], [singular: string, plural: string]> = {
   gigabitEthernet: ['Gigabit Ethernet interface', 'Gigabit Ethernet interfaces'],
   serial: ['Serial interface', 'Serial interfaces'],
   wireless: ['Wireless interface', 'Wireless interfaces'],
+  modem: ['Modem interface', 'Modem interfaces'],
+  coaxial: ['Coaxial interface', 'Coaxial interfaces'],
 };
 
 export function showVersion(device: IosDevice): string[] {
@@ -611,9 +613,9 @@ export function ciscoMac(mac: string): string {
 function interfaceDetail(device: IosDevice, entry: InterfaceEntry, ports?: PortStates): string[] {
   const hardware = HARDWARE[typeOf(entry.id)];
   const [state, protocol] = interfaceStatus(device, entry, ports);
-  const macs = device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac]));
+  const macs = device.ports.flatMap((port) => ('mac' in port ? [port.mac] : []));
   // A VLAN interface answers with the switch's first Ethernet MAC.
-  const mac = entry.port ? (entry.port.kind === 'serial' ? undefined : entry.port.mac) : macs[0];
+  const mac = entry.port ? ('mac' in entry.port ? entry.port.mac : undefined) : macs[0];
   const address =
     mac && hardware.encapsulation === 'ARPA'
       ? `, address is ${ciscoMac(mac)} (bia ${ciscoMac(mac)})`

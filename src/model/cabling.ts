@@ -3,7 +3,7 @@ import { portOf, type ConsolePortKind } from './remote';
 import type { Cable, DeviceKind, Endpoint, Link, PortId, PortKind, Topology } from './topology';
 
 /** What a cable is made of, and so which ports it plugs into. */
-export type Medium = 'copper' | 'fiber' | 'serial' | 'console' | 'wireless';
+export type Medium = 'copper' | 'fiber' | 'serial' | 'console' | 'wireless' | 'phone' | 'coaxial';
 
 /** A network port or a console port: anything a cable plugs into, or a radio, which none does. */
 export type JackKind = PortKind | ConsolePortKind;
@@ -16,6 +16,8 @@ const JACK_MEDIUM: Record<JackKind, Medium> = {
   gigabitEthernet: 'copper',
   serial: 'serial',
   wireless: 'wireless',
+  modem: 'phone',
+  coaxial: 'coaxial',
   console: 'console',
   rs232: 'console',
 };
@@ -28,6 +30,8 @@ export const CABLE_MEDIUM: Record<Cable, Medium> = {
   fiber: 'fiber',
   serial: 'serial',
   console: 'console',
+  phone: 'phone',
+  coaxial: 'coaxial',
 };
 
 /** The port on a home wireless router that faces the ISP. Its other Ethernet ports are its LAN. */
@@ -50,6 +54,8 @@ export function isMdiX(end: CopperEnd): boolean {
   switch (end.kind) {
     case 'switch':
     case 'hub':
+    case 'cloud':
+    case 'modem':
       return true;
     case 'wirelessRouter':
       return end.port !== WAN_PORT;
@@ -57,6 +63,7 @@ export function isMdiX(end: CopperEnd): boolean {
     case 'pc':
     case 'server':
     case 'accessPoint':
+    case 'firewall':
       return false;
     default: {
       const exhaustive: never = end.kind;
@@ -69,16 +76,17 @@ export function isMdiX(end: CopperEnd): boolean {
 export const copperCable = (a: CopperEnd, b: CopperEnd): 'straight' | 'crossover' =>
   isMdiX(a) === isMdiX(b) ? 'crossover' : 'straight';
 
+/** A port that runs auto-MDIX: any GigabitEthernet port, and every port of an ASA. */
+const autoMdix = (end: CopperEnd) => end.portKind === 'gigabitEthernet' || end.kind === 'firewall';
+
 /**
  * Whether a copper link comes up on `cable`. As in Packet Tracer, GigabitEthernet ports run
- * auto-MDIX, so a link with a Gigabit end works on either cable. Fast Ethernet ports do not: two
- * of them come up only on the right cable, so PC to PC and switch to switch take a crossover,
- * and PC to switch a straight-through.
+ * auto-MDIX, so a link with a Gigabit end works on either cable, as does one with an ASA end.
+ * Fast Ethernet ports do not: two of them come up only on the right cable, so PC to PC and switch
+ * to switch take a crossover, and PC to switch a straight-through.
  */
 export const copperWorks = (cable: 'straight' | 'crossover', a: CopperEnd, b: CopperEnd) =>
-  a.portKind === 'gigabitEthernet' ||
-  b.portKind === 'gigabitEthernet' ||
-  cable === copperCable(a, b);
+  autoMdix(a) || autoMdix(b) || cable === copperCable(a, b);
 
 /** One end of a cable: the device's kind, and the port's name, kind and medium. */
 export type CableEnd = { readonly device: DeviceKind; readonly id: PortId; readonly port: Jack };
@@ -91,7 +99,8 @@ export type CableEnd = { readonly device: DeviceKind; readonly id: PortId; reado
 export function autoCable(a: CableEnd, b: CableEnd): Cable | undefined {
   const medium = portMedium(a.port);
   if (medium !== portMedium(b.port)) return undefined;
-  if (medium === 'serial' || medium === 'fiber') return medium;
+  if (medium === 'serial' || medium === 'fiber' || medium === 'coaxial') return medium;
+  if (medium === 'phone') return 'phone';
   if (medium === 'console') return a.port.kind === b.port.kind ? undefined : 'console';
   return copperCable(
     { kind: a.device, port: a.id, portKind: a.port.kind },

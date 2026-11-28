@@ -60,6 +60,8 @@ const CABLE_CHOICES: Record<Cable, string> = {
   fiber: 'Fiber',
   serial: 'Serial',
   console: 'Console',
+  phone: 'Phone',
+  coaxial: 'Coaxial',
 };
 
 /** The cables both ports take, as the model judges them, and the DCE end of a serial cable. */

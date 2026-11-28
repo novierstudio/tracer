@@ -1,11 +1,14 @@
 import { PortId, type DeviceKind, type PortKind } from '@/model';
 import type { PortSpec } from '@/model';
+import { SECURITY_WAN_MODELS } from './models/security-wan';
 
 export const DEVICE_CATEGORIES = [
   'routers',
   'switches',
   'hubs',
   'wireless',
+  'security',
+  'wan-emulation',
   'end-devices',
   'servers',
 ] as const;
@@ -16,6 +19,8 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   switches: 'Switches',
   hubs: 'Hubs',
   wireless: 'Wireless devices',
+  security: 'Security',
+  'wan-emulation': 'WAN Emulation',
   'end-devices': 'End devices',
   servers: 'Servers',
 };
@@ -29,7 +34,11 @@ export type DeviceIconName =
   | 'server'
   | 'hub'
   | 'access-point'
-  | 'wireless-router';
+  | 'wireless-router'
+  | 'firewall'
+  | 'cloud'
+  | 'dsl-modem'
+  | 'cable-modem';
 
 /** The icon for a device whose model the catalog does not know, by its kind. */
 export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
@@ -40,6 +49,9 @@ export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
   hub: 'hub',
   accessPoint: 'access-point',
   wirelessRouter: 'wireless-router',
+  firewall: 'firewall',
+  cloud: 'cloud',
+  modem: 'dsl-modem',
 };
 
 export type DeviceModel = {
@@ -60,6 +72,8 @@ const PORT_PREFIX: Record<PortKind, string> = {
   gigabitEthernet: 'GigabitEthernet',
   serial: 'Serial',
   wireless: 'Wireless',
+  modem: 'Modem',
+  coaxial: 'Coaxial',
 };
 
 /** `ports('gigabitEthernet', '0/', 0, 2)` is GigabitEthernet0/0 and GigabitEthernet0/1. */
@@ -208,6 +222,7 @@ export const DEVICE_MODELS = [
     icon: 'server',
     ports: single('gigabitEthernet'),
   },
+  ...SECURITY_WAN_MODELS,
 ] as const satisfies readonly DeviceModel[];
 
 export type DeviceModelId = (typeof DEVICE_MODELS)[number]['id'];
@@ -231,6 +246,8 @@ const PORT_ABBREVIATION: Record<PortKind, string> = {
   gigabitEthernet: 'Gi',
   serial: 'Serial',
   wireless: 'Wireless',
+  modem: 'Modem',
+  coaxial: 'Coaxial',
 };
 
 /** "2× Gi, 2× Serial", in the order the kinds first appear. Fiber ports say so. */

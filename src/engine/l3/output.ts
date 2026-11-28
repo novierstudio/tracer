@@ -20,6 +20,10 @@ export const INITIAL_TTL: Record<DeviceKind, number> = {
   pc: 128,
   server: 128,
   wirelessRouter: 64,
+  firewall: 255,
+  // A cloud and a modem relay frames and run no IP.
+  cloud: 0,
+  modem: 0,
   // A hub and an access point run no IP.
   hub: 0,
   accessPoint: 0,

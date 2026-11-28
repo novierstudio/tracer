@@ -8,6 +8,7 @@ import type {
   SubinterfaceId,
   VlanId,
 } from '@/model';
+import { asaPortVlan, isAsaSwitchPort, isAsaVlanInterface } from '@/model/asa';
 import { WAN_PORT } from '@/model/cabling';
 import { parentPort } from '@/model/vlans';
 import { bridgedPorts, HOME_LAN } from '@/model/wireless';
@@ -43,6 +44,7 @@ export type IpInterface = {
 
 type Router = Extract<Device, { kind: 'router' }>;
 type Switch = Extract<Device, { kind: 'switch' }>;
+type Firewall = Extract<Device, { kind: 'firewall' }>;
 
 /** What the device's links let through now: each port's link, and each switch port per VLAN. */
 export type Links = Pick<DeviceContext, 'portUp' | 'forwards'>;
@@ -54,6 +56,7 @@ export type Links = Pick<DeviceContext, 'portUp' | 'forwards'>;
 export const routesPackets = (device: Device): boolean =>
   device.kind === 'router' ||
   device.kind === 'wirelessRouter' ||
+  device.kind === 'firewall' ||
   (device.kind === 'switch' && device.config.ipRouting === true);
 
 /** A device that can route: a router, or a multilayer switch. */
@@ -79,9 +82,9 @@ function routedPorts(
     const ipv4 = addressOf(port.id);
     if (!ipv4 || !links.portUp(port.id)) continue;
     const medium: Medium =
-      port.kind === 'serial'
-        ? { kind: 'serial', port: port.id }
-        : { kind: 'ethernet', port: port.id, mac: port.mac };
+      'mac' in port
+        ? { kind: 'ethernet', port: port.id, mac: port.mac }
+        : { kind: 'serial', port: port.id };
     found.push({ name: port.id, cidr: ipv4, medium });
   }
   return found;
@@ -96,7 +99,7 @@ function subinterfaces(device: Router, portUp: (port: PortId) => boolean): IpInt
     const port = device.ports.find(
       (candidate) => candidate.id === parentPort(name as SubinterfaceId),
     );
-    if (!port || port.kind === 'serial' || !portUp(port.id)) continue;
+    if (!port || !('mac' in port) || !portUp(port.id)) continue;
     const medium: Medium = {
       kind: 'ethernet',
       port: port.id,
@@ -110,7 +113,7 @@ function subinterfaces(device: Router, portUp: (port: PortId) => boolean): IpInt
 
 /** A VLAN interface answers with the switch's first Ethernet address, as `show interfaces` says. */
 function sviMac(device: Switch): MacAddress | undefined {
-  for (const port of device.ports) if (port.kind !== 'serial') return port.mac;
+  for (const port of device.ports) if ('mac' in port) return port.mac;
   return undefined;
 }
 
@@ -180,8 +183,12 @@ export function ipInterfaces(
     }
     case 'wirelessRouter':
       return homeRouterInterfaces(device, links, host);
+    case 'firewall':
+      return asaInterfaces(device, links);
     case 'hub':
     case 'accessPoint':
+    case 'cloud':
+    case 'modem':
       return [];
     default: {
       const exhaustive: never = device;
@@ -203,7 +210,7 @@ function homeRouterInterfaces(
   const found: IpInterface[] = [];
   const wan = device.ports.find((port) => port.id === WAN_PORT);
   const address = host && addressOf(host);
-  if (wan && wan.kind !== 'serial' && address && links.portUp(wan.id)) {
+  if (wan && 'mac' in wan && address && links.portUp(wan.id)) {
     found.push({
       name: wan.id,
       cidr: address,
@@ -211,12 +218,50 @@ function homeRouterInterfaces(
     });
   }
   const lan = device.ports.find((port) => port.id !== WAN_PORT);
-  if (lan && lan.kind !== 'serial') {
+  if (lan && 'mac' in lan) {
     const medium = { kind: 'svi', vlan: 1 as VlanId, mac: lan.mac } as const;
     found.push({ name: HOME_LAN, cidr: device.config.lan, medium });
   }
   return found;
 }
+
+/**
+ * An ASA's working interfaces: each with a `nameif`, an address and no `shutdown`. A 5506-X's are
+ * its ports, up with their links. A 5505's are its VLAN interfaces, up while a switch port in the
+ * VLAN is; they answer with the first port's MAC, as a switch's VLAN interfaces do.
+ */
+function asaInterfaces(device: Firewall, links: Links): IpInterface[] {
+  const { config } = device;
+  const first = device.ports.find((port) => 'mac' in port);
+  const found: IpInterface[] = [];
+  for (const [name, entry] of Object.entries(config.interfaces)) {
+    if (!entry?.nameif || !entry.ipv4 || entry.shutdown) continue;
+    if (isAsaVlanInterface(name)) {
+      const vlan = Number(name.slice('Vlan'.length)) as VlanId;
+      const carried = device.ports.some(
+        (port) =>
+          isAsaSwitchPort(port.id) &&
+          asaPortVlan(config, port.id) === vlan &&
+          links.portUp(port.id),
+      );
+      if (!carried || !first || !('mac' in first)) continue;
+      const medium = { kind: 'svi', vlan, mac: first.mac } as const;
+      found.push({ name: name as InterfaceId, cidr: entry.ipv4, medium });
+      continue;
+    }
+    const port = device.ports.find((candidate) => candidate.id === name);
+    if (!port || !('mac' in port) || !links.portUp(port.id)) continue;
+    const medium = { kind: 'ethernet', port: port.id, mac: port.mac } as const;
+    found.push({ name: port.id, cidr: entry.ipv4, medium });
+  }
+  return found;
+}
+
+/** An ASA 5505's switch ports in `vlan`. */
+const asaVlanPorts = (device: Firewall, vlan: VlanId): PortId[] =>
+  device.ports
+    .filter((port) => isAsaSwitchPort(port.id) && asaPortVlan(device.config, port.id) === vlan)
+    .map((port) => port.id);
 
 /** An interface on an Ethernet LAN: it has a MAC address and resolves neighbours with ARP. */
 export type LanInterface = IpInterface & {
@@ -245,6 +290,13 @@ export function lanInterfaceFor(
   const { device } = ctx;
   if (device.kind === 'wirelessRouter' && port !== WAN_PORT) {
     return interfaces.find((iface): iface is LanInterface => iface.medium.kind === 'svi');
+  }
+  if (device.kind === 'firewall' && isAsaSwitchPort(port)) {
+    const vlan = asaPortVlan(device.config, port);
+    if (frame.tag !== undefined) return undefined;
+    return interfaces.find(
+      (iface): iface is LanInterface => iface.medium.kind === 'svi' && iface.medium.vlan === vlan,
+    );
   }
   const switchport = device.kind === 'switch' && device.config.interfaces[port]?.switchport;
   if (switchport) {
@@ -285,6 +337,12 @@ export function sendOnLan(
   const { device } = ctx;
   if (device.kind === 'wirelessRouter') {
     for (const out of bridgedPorts(device)) {
+      if ((port === undefined || out === port) && ctx.portUp(out)) ctx.send(out, frame);
+    }
+    return;
+  }
+  if (device.kind === 'firewall') {
+    for (const out of asaVlanPorts(device, medium.vlan)) {
       if ((port === undefined || out === port) && ctx.portUp(out)) ctx.send(out, frame);
     }
     return;

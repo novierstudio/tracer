@@ -24,6 +24,7 @@ import {
 } from './topology';
 import { VlanId, type Hostname, type MacAddress } from './values';
 import { DEFAULT_HOME_ROUTER, DEFAULT_RADIO } from './wireless';
+import { factoryAsaConfig } from './asa';
 
 export type CommandResult = Result<Topology, TopologyError>;
 
@@ -150,7 +151,7 @@ export function swapNic(
     return err({ kind: 'device-kind-mismatch', device, expected: 'pc', actual: current.kind });
   }
   const [old] = current.ports;
-  if (!old || old.kind === 'serial' || port.kind === 'serial') return ok(topology);
+  if (!old || !('mac' in old) || port.kind === 'serial') return ok(topology);
   if (old.id === port.id && old.kind === port.kind) return ok(topology);
   const mac = old.mac;
   const fresh: Port =
@@ -320,7 +321,7 @@ export function createDevice(
 
   const takenMacs = new Set(
     Object.values(topology.devices).flatMap((device) =>
-      device.ports.flatMap((port) => (port.kind === 'serial' ? [] : [port.mac])),
+      device.ports.flatMap((port) => ('mac' in port ? [port.mac] : [])),
     ),
   );
   const freshMac = (): MacAddress => {
@@ -332,6 +333,7 @@ export function createDevice(
 
   const ports = spec.ports.map((port): Port => {
     if (port.kind === 'serial') return { kind: 'serial', id: port.id };
+    if (port.kind === 'modem' || port.kind === 'coaxial') return { kind: port.kind, id: port.id };
     if (port.kind === 'wireless') return { kind: 'wireless', id: port.id, mac: freshMac() };
     return { kind: port.kind, id: port.id, mac: freshMac(), ...(port.fiber && { fiber: true }) };
   });
@@ -395,6 +397,20 @@ export function createDevice(
         kind: 'wirelessRouter',
         config: { ...DEFAULT_HOME_ROUTER, ...spec.config, hostname },
       };
+    case 'firewall':
+      return {
+        ...fields,
+        kind: 'firewall',
+        config: { ...factoryAsaConfig(hostname, ports), ...spec.config, hostname },
+      };
+    case 'cloud':
+      return {
+        ...fields,
+        kind: 'cloud',
+        config: { frameRelay: [], bridges: [], ...spec.config, hostname },
+      };
+    case 'modem':
+      return { ...fields, kind: 'modem', config: { ...spec.config, hostname } };
     default: {
       const exhaustive: never = spec;
       return exhaustive;
@@ -447,6 +463,12 @@ function withConfig(device: Device, update: ConfigUpdate): Device | undefined {
       return device.kind === 'accessPoint' ? { ...device, config: update.config } : undefined;
     case 'wirelessRouter':
       return device.kind === 'wirelessRouter' ? { ...device, config: update.config } : undefined;
+    case 'firewall':
+      return device.kind === 'firewall' ? { ...device, config: update.config } : undefined;
+    case 'cloud':
+      return device.kind === 'cloud' ? { ...device, config: update.config } : undefined;
+    case 'modem':
+      return device.kind === 'modem' ? { ...device, config: update.config } : undefined;
     default: {
       const exhaustive: never = update;
       return exhaustive;

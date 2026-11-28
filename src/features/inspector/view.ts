@@ -47,6 +47,9 @@ export const KIND_LABELS: Record<DeviceKind, { one: string; many: string }> = {
   hub: { one: 'Hub', many: 'Hubs' },
   accessPoint: { one: 'Access point', many: 'Access points' },
   wirelessRouter: { one: 'Wireless router', many: 'Wireless routers' },
+  firewall: { one: 'Firewall', many: 'Firewalls' },
+  cloud: { one: 'Cloud', many: 'Clouds' },
+  modem: { one: 'Modem', many: 'Modems' },
 };
 
 /** Catalog name and icon, falling back to the kind for models the catalog does not know. */
@@ -60,6 +63,8 @@ export const PORT_KIND_NAMES: Record<PortKind, string> = {
   gigabitEthernet: 'GigabitEthernet',
   serial: 'Serial',
   wireless: 'Wireless',
+  modem: 'Modem',
+  coaxial: 'Coaxial',
 };
 
 const PORT_ABBREVIATIONS: Record<PortKind, string> = {
@@ -67,6 +72,8 @@ const PORT_ABBREVIATIONS: Record<PortKind, string> = {
   gigabitEthernet: 'Gi',
   serial: 'Se',
   wireless: 'Wl',
+  modem: 'Modem',
+  coaxial: 'Coaxial',
 };
 
 /** `GigabitEthernet0/1` → `Gi0/1`, as IOS abbreviates in `show` output. */
@@ -128,7 +135,7 @@ export function linkState(topology: Topology, link: Link): Exclude<PortState, 'f
 
 /** The host's single address belongs to its first Ethernet port. */
 function hostAddressPort(device: Device): PortId | undefined {
-  return device.ports.find((port) => port.kind !== 'serial')?.id;
+  return device.ports.find((port) => 'mac' in port)?.id;
 }
 
 export function portRows(topology: Topology, device: Device): PortRow[] {
@@ -138,7 +145,7 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
     const base = {
       id: port.id,
       kind: port.kind,
-      mac: port.kind === 'serial' ? undefined : port.mac,
+      mac: 'mac' in port ? port.mac : undefined,
       peer,
       admin: adminState(device, port.id),
       state: peer ? linkState(topology, peer.link) : 'free',
@@ -169,6 +176,12 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
         return port.kind === 'wireless' || port.id !== WAN_PORT
           ? { ...base, layer: 'plain', label: port.kind === 'wireless' ? 'Radio, LAN' : 'LAN' }
           : { ...base, layer: 'plain', label: 'Internet' };
+      case 'firewall':
+        return { ...base, layer: 'plain', label: 'Firewall' };
+      case 'cloud':
+        return { ...base, layer: 'plain', label: port.kind === 'serial' ? 'Frame Relay' : 'WAN' };
+      case 'modem':
+        return { ...base, layer: 'plain', label: 'Bridged' };
       default: {
         const exhaustive: never = device;
         return exhaustive;
@@ -183,6 +196,8 @@ export const CABLE_LABELS: Record<Link['cable'], string> = {
   fiber: 'Fiber',
   serial: 'Serial DCE/DTE',
   console: 'Console',
+  phone: 'Phone',
+  coaxial: 'Coaxial',
 };
 
 /** "2 routers, 1 PC, 3 links and 1 annotation", in kind order. */

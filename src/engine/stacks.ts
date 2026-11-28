@@ -7,6 +7,8 @@ import { hsrpModule } from './l3/hsrp';
 import { ipModule } from './l3/ip';
 import { ipv6Module } from './l3v6/ipv6';
 import type { Stacks } from './module';
+import { asaSwitchModule } from './security/asaSwitch';
+import { modemModule } from './wan/modem';
 import { eigrpModule } from './routing/eigrp/eigrp';
 import { ospfModule } from './routing/ospf/ospf';
 import { ripModule } from './routing/rip';
@@ -30,4 +32,8 @@ export const STACKS: Stacks = {
   accessPoint: [bridgeModule],
   // A home router switches its LAN, then routes, serves DHCP and translates as a router does.
   wirelessRouter: [bridgeModule, ipModule],
+  // An ASA 5505 switches between its ports per VLAN, then routes and filters as a firewall.
+  firewall: [asaSwitchModule, ipModule],
+  cloud: [],
+  modem: [modemModule],
 };
