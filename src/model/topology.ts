@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AnnotationId, DeviceId, LinkId } from './ids';
 import { CABLE_MEDIUM, portMedium, type JackKind } from './cabling';
 import { consolePortOf, portOf } from './remote';
+import { MAX_DNS, MAX_EPHONES } from './telephony';
 import {
   Hostname,
   Ipv4Address,
@@ -819,13 +820,6 @@ export const NatConfig = z.object({
 });
 export type NatConfig = z.infer<typeof NatConfig>;
 
-/** The most ephones and directory numbers Packet Tracer's CME takes. */
-export const MAX_EPHONES = 240;
-export const MAX_DNS = 720;
-
-/** The TCP port CME listens on for SCCP phones unless `ip source-address ... port` says otherwise. */
-export const SCCP_PORT = 2000;
-
 /**
  * `telephony-service`: Cisco Unified CME, the call agent IP phones register with by SCCP. Absent
  * limits are 0, so no ephone or directory number registers until they are raised.
@@ -834,9 +828,7 @@ export const TelephonyService = z.object({
   maxEphones: z.int().min(1).max(MAX_EPHONES).optional(),
   maxDn: z.int().min(1).max(MAX_DNS).optional(),
   /** `ip source-address`: the address and port phones register to. CME runs only with one. */
-  sourceAddress: z
-    .object({ address: Ipv4Address, port: z.int().min(2000).max(9999) })
-    .optional(),
+  sourceAddress: z.object({ address: Ipv4Address, port: z.int().min(2000).max(9999) }).optional(),
   /** `auto assign first to last`: a phone that registers takes the first free number in range. */
   autoAssign: z
     .object({ first: z.int().min(1).max(MAX_DNS), last: z.int().min(1).max(MAX_DNS) })

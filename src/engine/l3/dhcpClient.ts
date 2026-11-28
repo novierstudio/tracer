@@ -157,10 +157,13 @@ function send(
   message: DhcpMessage,
   { src = UNSPECIFIED_ADDRESS, dst = LIMITED_BROADCAST, dstMac = BROADCAST_MAC } = {},
 ) {
+  // A phone in a voice VLAN tags its frames, DHCP's included.
+  const voiceVlan = ctx.state.apps.phone.voiceVlan;
   const frame: EthernetFrame = {
     kind: 'ethernet',
     dst: dstMac,
     src: port.mac,
+    ...(voiceVlan !== undefined && { tag: { vlan: voiceVlan } }),
     payload: {
       kind: 'ipv4',
       src,
@@ -349,7 +352,8 @@ export function dhcpReplyIn(frame: EthernetFrame): DhcpMessage | undefined {
  */
 export function takeDhcpReply(ctx: IpContext, port: PortId, frame: EthernetFrame): boolean {
   const own = clientPort(ctx);
-  if (!own || own.id !== port || frame.tag) return false;
+  // A phone in a voice VLAN takes its replies tagged with it; any other host, untagged.
+  if (!own || own.id !== port || frame.tag?.vlan !== ctx.state.apps.phone.voiceVlan) return false;
   if (frame.dst !== own.mac && frame.dst !== BROADCAST_MAC) return false;
   const message = dhcpReplyIn(frame);
   if (!message) return false;

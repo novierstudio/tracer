@@ -57,7 +57,9 @@ export type ProtocolId =
   | 'smtp'
   | 'pop3'
   | 'capwap'
-  | 'iot';
+  | 'iot'
+  | 'sccp'
+  | 'rtp';
 
 /** Each protocol's short label and colour token. The label means colour is never the only cue. */
 export const PROTOCOLS: Record<ProtocolId, { label: string; token: `--proto-${string}` }> = {
@@ -95,6 +97,9 @@ export const PROTOCOLS: Record<ProtocolId, { label: string; token: `--proto-${st
   pop3: { label: 'POP3', token: '--proto-tcp' },
   capwap: { label: 'CAPWAP', token: '--proto-dns' },
   iot: { label: 'IoT', token: '--proto-dns' },
+  // Call signalling rides TCP, so it shares TCP's colour; voice shares the UDP services'.
+  sccp: { label: 'SCCP', token: '--proto-tcp' },
+  rtp: { label: 'RTP', token: '--proto-dns' },
 };
 
 export const PROTOCOL_IDS = Object.keys(PROTOCOLS) as ProtocolId[];

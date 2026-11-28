@@ -115,10 +115,9 @@ function routerInterfaces(device: Router, links: Links, state: Ipv6State): Ipv6I
   for (const port of device.ports) {
     const config = device.config.interfaces[port.id];
     if (config && ipv6Enabled(config.ipv6)) {
-      const medium: Ipv6Medium =
-        !hasMac(port)
-          ? { kind: 'serial', port: port.id }
-          : { kind: 'ethernet', port: port.id, mac: port.mac };
+      const medium: Ipv6Medium = !hasMac(port)
+        ? { kind: 'serial', port: port.id }
+        : { kind: 'ethernet', port: port.id, mac: port.mac };
       add(routerInterface(device, state, port.id, config.ipv6!, medium, links.portUp(port.id)));
     }
     if (!hasMac(port)) continue;

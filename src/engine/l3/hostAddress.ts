@@ -12,8 +12,7 @@ export const isHost = (device: Device): device is Host =>
 type EthernetPort = MacPort;
 
 /** A host's address belongs to its first Ethernet port, or to its wireless NIC. */
-export const hostPort = (device: Host): EthernetPort | undefined =>
-  device.ports.find(hasMac);
+export const hostPort = (device: Host): EthernetPort | undefined => device.ports.find(hasMac);
 
 const firstPort = (device: Device): EthernetPort | undefined =>
   device.ports.find((port): port is EthernetPort => port.kind !== 'serial');

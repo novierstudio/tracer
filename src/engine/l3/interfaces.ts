@@ -78,10 +78,9 @@ function routedPorts(
   for (const port of device.ports) {
     const ipv4 = addressOf(port.id);
     if (!ipv4 || !links.portUp(port.id)) continue;
-    const medium: Medium =
-      !hasMac(port)
-        ? { kind: 'serial', port: port.id }
-        : { kind: 'ethernet', port: port.id, mac: port.mac };
+    const medium: Medium = !hasMac(port)
+      ? { kind: 'serial', port: port.id }
+      : { kind: 'ethernet', port: port.id, mac: port.mac };
     found.push({ name: port.id, cidr: ipv4, medium });
   }
   return found;
@@ -139,12 +138,13 @@ function svis(device: Switch, links: Links): IpInterface[] {
 /**
  * The device's working IP interfaces, from its config and its link state now. A physical port
  * counts while its link is up, which already means it is not shut down. A host's one address is
- * `host`'s, whether its config set it or DHCP did.
+ * `host`'s, whether its config set it or DHCP did. A phone tags its frames with `voiceVlan`.
  */
 export function ipInterfaces(
   device: Device,
   links: Links,
   host: HostAddressing | undefined,
+  voiceVlan?: VlanId,
 ): IpInterface[] {
   const portUp = (port: PortId) => links.portUp(port);
   switch (device.kind) {
@@ -165,11 +165,12 @@ export function ipInterfaces(
       const address = host && addressOf(host);
       const port = addressedPort(device)?.port;
       if (!address || !port || !portUp(port.id)) return [];
+      const tag = voiceVlan !== undefined && { tag: voiceVlan };
       return [
         {
           name: port.id,
           cidr: address,
-          medium: { kind: 'ethernet', port: port.id, mac: port.mac },
+          medium: { kind: 'ethernet', port: port.id, mac: port.mac, ...tag },
         },
       ];
     }

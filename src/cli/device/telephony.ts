@@ -1,8 +1,6 @@
 import type { Draft } from 'immer';
+import { MAX_DNS, MAX_EPHONES, SCCP_PORT } from '../../model/telephony';
 import {
-  MAX_DNS,
-  MAX_EPHONES,
-  SCCP_PORT,
   type Ephone,
   type EphoneDn,
   type Ipv4Address,

@@ -169,7 +169,7 @@ export const uplinkPort = (device: Gateway): PortId =>
 
 /**
  * The ports a bridging device switches between: all of an access point's, lightweight AP's and
- * cell tower's, and a gateway's LAN.
+ * cell tower's, a gateway's LAN, and an IP phone's Switch and PC ports.
  */
 export function bridgedPorts(device: Device): PortId[] {
   switch (device.kind) {
@@ -181,6 +181,11 @@ export function bridgedPorts(device: Device): PortId[] {
     case 'centralOffice': {
       const uplink = uplinkPort(device);
       return device.ports.filter((port) => port.id !== uplink).map((port) => port.id);
+    }
+    // An IP phone passes its PC port's frames to its Switch port; a VoIP adapter has one Ethernet port.
+    case 'ipPhone': {
+      const ethernet = device.ports.filter((port) => port.kind === 'fastEthernet');
+      return ethernet.length > 1 ? ethernet.map((port) => port.id) : [];
     }
     default:
       return [];

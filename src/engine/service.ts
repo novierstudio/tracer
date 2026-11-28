@@ -30,6 +30,8 @@ import { vtpModule, vtpStatus } from './l2/vtp';
 import { aclHits } from './l3/acl';
 import { closeFtp, sendFtp, startFtp } from './l3/ftp';
 import { startMail } from './l3/mail';
+import { cmeStatus } from './l3/cme';
+import { phoneAction, phoneStatus } from './l3/phone';
 import { snifferModule } from './sniffer';
 import { ntpStatus } from './l3/ntp';
 import { lapStatus, wlcStatus } from './l3/capwap';
@@ -630,6 +632,27 @@ export function createSimService({
         (ctx, once) => startMail(ctx, request, once),
       ),
     ntpStatus: (device) => engine.withModule(device, ipModule, ntpStatus),
+    phoneStatus: (device) =>
+      flatten(
+        engine.withModule(device, ipModule, (ctx) =>
+          ctx.device.kind === 'ipPhone' ? phoneStatus(ctx) : undefined,
+        ),
+      ),
+    phoneAction(device, action) {
+      let done: Result<void, DeviceUnavailable> | undefined;
+      input({
+        apply: () =>
+          void (done = engine.withModule(device, ipModule, (ctx) => phoneAction(ctx, action))),
+      });
+      requestFrame();
+      return done!;
+    },
+    cmeStatus: (device) =>
+      flatten(
+        engine.withModule(device, ipModule, (ctx) =>
+          ctx.device.kind === 'router' ? cmeStatus(ctx) : undefined,
+        ),
+      ),
     snifferCapture: (device) =>
       engine.withModule(device, snifferModule, (ctx) => [...ctx.state.captured]),
     serverStatus: (device) =>

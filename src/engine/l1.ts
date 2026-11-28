@@ -1,6 +1,7 @@
 import type { Device, Link, PortId } from '@/model';
 import type { Association } from '@/model/wireless';
 import { CABLE_MEDIUM, copperWorks, portMedium } from '@/model/cabling';
+import { unpoweredBy } from '@/model/power';
 
 function adminUp(device: Device, port: PortId): boolean {
   switch (device.kind) {
@@ -51,6 +52,8 @@ export function linkUp(
 ): boolean {
   // An association exists only while both ends are powered and the radio admits the client.
   if (link.cable === 'wireless') return !!a?.powered && !!b?.powered;
+  // A phone with no power adapter runs only from a PoE switch port: elsewhere its links stay dark.
+  if (unpoweredBy(a, b) || unpoweredBy(b, a)) return false;
   const aEnd = endUp(a, link.a.port, link);
   const bEnd = endUp(b, link.b.port, link);
   if (!aEnd || !bEnd) return false;

@@ -1,6 +1,15 @@
 // No runtime imports: the simulation worker uses these, and must not pull in zod.
 import { portOf, type ConsolePortKind } from './remote';
-import type { Cable, DeviceKind, Endpoint, Link, Port, PortId, PortKind, Topology } from './topology';
+import type {
+  Cable,
+  DeviceKind,
+  Endpoint,
+  Link,
+  Port,
+  PortId,
+  PortKind,
+  Topology,
+} from './topology';
 
 /** What a cable is made of, and so which ports it plugs into. */
 export type Medium = 'copper' | 'fiber' | 'coaxial' | 'serial' | 'console' | 'wireless' | 'phone';

@@ -1,6 +1,7 @@
 import type {
   Device,
   DeviceKind,
+  Ephone,
   InterfaceId,
   Ipv4Address,
   LabSettings,
@@ -60,6 +61,11 @@ export interface DeviceContext {
    * its inspector shows it and it saves with the lab.
    */
   learnThingState(state: Readonly<Record<string, string>>): void;
+  /**
+   * CME created an ephone for a phone that registered, as auto-registration writes it into the
+   * running-config: it belongs in the router's config.
+   */
+  learnEphone(tag: number, ephone: Ephone): void;
   /** A module's `disablesPort` answer changed: bring the device's links in line with it. */
   relink(): void;
   /** A module's `broadcasts` answer changed: re-derive which hosts associate with which radios. */

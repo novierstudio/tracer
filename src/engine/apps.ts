@@ -1,4 +1,5 @@
 import type { ThingKind, WirelessProfile } from '@/model';
+import type { RtpPacket, SccpMessage } from './voice';
 
 /**
  * The application protocols a server runs beyond DNS and HTTP, as plain data like every PDU:
@@ -150,7 +151,8 @@ export type IotMessage =
     }
   | { readonly kind: 'iot'; readonly type: 'set'; readonly key: string; readonly value: string };
 
-export type AppUdpPayload = TftpMessage | NtpMessage | SyslogMessage | CapwapMessage | IotMessage;
+export type AppUdpPayload =
+  TftpMessage | NtpMessage | SyslogMessage | CapwapMessage | IotMessage | RtpPacket;
 
 /**
  * One command or reply on an FTP control connection, an SMTP session or a POP3 session. A reply
@@ -164,4 +166,4 @@ export type LineMessage = {
 /** What an FTP data connection carries: a file's text, or a directory listing. */
 export type FtpData = { readonly kind: 'ftp-data'; readonly text: string };
 
-export type AppTcpPayload = LineMessage | FtpData;
+export type AppTcpPayload = LineMessage | FtpData | SccpMessage;

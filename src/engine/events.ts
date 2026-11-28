@@ -1,5 +1,6 @@
 import type {
   DeviceId,
+  Ephone,
   Endpoint,
   LinkId,
   MacAddress,
@@ -99,7 +100,18 @@ export type ThingStateEvent = {
   state: Readonly<Record<string, string>>;
 };
 
+/** CME created an ephone for a phone that registered, which belongs in the router's config. */
+export type EphoneLearnedEvent = {
+  kind: 'ephone-learned';
+  id: EventId;
+  time: SimTime;
+  device: DeviceId;
+  tag: number;
+  ephone: Ephone;
+};
+
 export type SimEvent =
+  | EphoneLearnedEvent
   | FrameEvent
   | LinkEvent
   | NoteEvent

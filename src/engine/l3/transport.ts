@@ -42,7 +42,10 @@ export type TcpApp =
   | 'ftp-data-client'
   | 'smtp-server'
   | 'pop3-server'
-  | 'mail-client';
+  | 'mail-client'
+  /** Cisco Unified CME's end of a phone's SCCP connection, and the phone's. */
+  | 'sccp-server'
+  | 'sccp-client';
 
 export type TcpConnection = {
   readonly id: number;

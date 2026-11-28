@@ -244,6 +244,8 @@ export function createEngine({
           log.append({ kind: 'thing-state', time: now, device: id, state: { ...state } }),
         relink: () => relink((link) => link.a.device === id || link.b.device === id),
         reassociate: () => applyPatch({ devices: {}, links: {} }),
+        learnEphone: (tag, ephone) =>
+          log.append({ kind: 'ephone-learned', time: now, device: id, tag, ephone }),
         storeVlans: (database) =>
           log.append({ kind: 'vlan-database', time: now, device: id, database }),
         forwardingChanged: () => {
