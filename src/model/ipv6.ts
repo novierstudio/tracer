@@ -1,5 +1,5 @@
-import { hasMac } from '@/model/cabling';
 // No runtime imports: the simulation worker uses these, and must not pull in zod.
+import { hasMac } from './cabling';
 import type { Ipv6InterfaceConfig, Port } from './topology';
 import type { Ipv4Address, MacAddress } from './values';
 

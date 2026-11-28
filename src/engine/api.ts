@@ -56,6 +56,7 @@ import type {
 } from './l3v6/status';
 import type { HsrpGroupStatus, HsrpPeerStatus, HsrpTrackStatus } from './l3/hsrp';
 import type { DeviceUnavailable } from './module';
+import type { CapturedFrame } from './sniffer';
 import type {
   OspfAreaStatus,
   OspfBorderRouterStatus,
@@ -80,6 +81,7 @@ import type { TopologyPatch } from './patch';
 import type { HttpResponse } from './http';
 
 export type {
+  CapturedFrame,
   FtpEvent,
   FtpListener,
   FtpListing,
@@ -416,6 +418,8 @@ export interface SimAPI {
   ): Result<void, DeviceUnavailable>;
   /** A router or switch's clock and NTP associations, for `show clock` and `show ntp`. */
   ntpStatus(device: DeviceId): Result<NtpStatus, DeviceUnavailable>;
+  /** The frames a sniffer has captured, oldest first. `unsupported` for any other device. */
+  snifferCapture(device: DeviceId): Result<CapturedFrame[], DeviceUnavailable>;
   /** A server's syslog, mailboxes and clock now. `unsupported` for any other device. */
   serverStatus(device: DeviceId): Result<ServerStatus, DeviceUnavailable>;
   /** A lightweight AP's address, controller and WLANs now. `unsupported` for any other device. */

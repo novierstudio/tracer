@@ -1,9 +1,9 @@
-import { hasMac } from '@/model/cabling';
 /**
  * Builds each sample lab the way a student would: real catalog devices, IOS config typed line by
  * line, cables and notes. `pnpm labs` rewrites every `.tracer.json` file from it; the app never
  * imports it.
  */
+import { hasMac } from '@/model/cabling';
 import { applyLines, toConfigUpdate, type IosDevice } from '@/cli';
 import type { DeviceModelId } from '@/devices/catalog';
 import { createDevice } from '@/devices/create';

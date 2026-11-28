@@ -1,4 +1,4 @@
-import { hasMac } from '@/model/cabling';
+import { hasMac } from './cabling';
 import { produce, type Draft } from 'immer';
 import type { AnnotationId, DeviceId, IdSource, LinkId } from './ids';
 import { labSettings } from './defaults';

@@ -67,6 +67,8 @@ export type Decision =
   | { kind: 'collision' }
   /** A hub sent it out of every other port that is up, as it does every frame. */
   | { kind: 'repeated'; out: readonly PortId[] }
+  /** A sniffer kept a copy and passed it out of its other port. */
+  | { kind: 'captured'; out: readonly PortId[] }
   | { kind: 'link-test' }
   | { kind: 'spanning-tree'; out: readonly PortId[] }
   /** A device running CDP or LLDP on the port read an advertisement and keeps its sender as a neighbour. */
@@ -976,6 +978,8 @@ export function decide(event: FrameEvent, device: Device | undefined): Decision 
   const { frame } = event;
   if (device?.kind === 'hub')
     return { kind: 'repeated', out: (event.sent ?? []).map((s) => s.port) };
+  if (device?.kind === 'sniffer')
+    return { kind: 'captured', out: (event.sent ?? []).map((s) => s.port) };
   if (frame.kind === 'hello') return { kind: 'link-test' };
   if (!device) return undefined;
   const sent = event.sent ?? [];
@@ -1354,6 +1358,10 @@ export function describeDecision(decision: Decision, name: string): string {
       return decision.out.length > 0
         ? `${name} is a hub: it repeated the frame out ${list(decision.out)}, reading no address.`
         : `${name} is a hub, but no other port is up, so the frame went nowhere.`;
+    case 'captured':
+      return decision.out.length > 0
+        ? `${name} is a sniffer: it captured the frame and passed it out ${list(decision.out)} unchanged.`
+        : `${name} is a sniffer: it captured the frame, but its other port is down, so it went nowhere.`;
     case 'link-test':
       return `A link test: ${name} only notes that the link works.`;
     case 'spanning-tree':

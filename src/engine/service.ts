@@ -30,6 +30,7 @@ import { vtpModule, vtpStatus } from './l2/vtp';
 import { aclHits } from './l3/acl';
 import { closeFtp, sendFtp, startFtp } from './l3/ftp';
 import { startMail } from './l3/mail';
+import { snifferModule } from './sniffer';
 import { ntpStatus } from './l3/ntp';
 import { lapStatus, wlcStatus } from './l3/capwap';
 import { iotServerStatus, thingStatus } from './l3/iot';
@@ -629,6 +630,8 @@ export function createSimService({
         (ctx, once) => startMail(ctx, request, once),
       ),
     ntpStatus: (device) => engine.withModule(device, ipModule, ntpStatus),
+    snifferCapture: (device) =>
+      engine.withModule(device, snifferModule, (ctx) => [...ctx.state.captured]),
     serverStatus: (device) =>
       flatten(
         engine.withModule(device, ipModule, (ctx) =>

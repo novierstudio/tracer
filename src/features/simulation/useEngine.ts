@@ -6,6 +6,7 @@ import { trackHostAddresses } from './hostAddresses';
 import { trackLinkStates } from './linkState';
 import { trackServerFiles } from './serverFiles';
 import { trackServerStatus } from './serverStatus';
+import { trackSnifferCaptures } from './snifferCapture';
 import { trackStickyMacs } from './stickyMacs';
 import { trackThingState } from './thingState';
 import { trackWirelessStatus } from './wirelessStatus';
@@ -27,6 +28,7 @@ export function useEngine(): EngineState {
     let stopTracking: (() => void) | undefined;
     let stopAddresses: (() => void) | undefined;
     let stopServers: (() => void) | undefined;
+    let stopSniffers: (() => void) | undefined;
     let stopSticky: (() => void) | undefined;
     let stopVlans: (() => void) | undefined;
     let stopFiles: (() => void) | undefined;
@@ -42,6 +44,7 @@ export function useEngine(): EngineState {
           stopTracking = trackLinkStates(client);
           stopAddresses = trackHostAddresses(client, editorStore);
           stopServers = trackServerStatus(client, editorStore);
+          stopSniffers = trackSnifferCaptures(client, editorStore);
           stopSticky = trackStickyMacs(client, editorStore);
           stopVlans = trackVlanDatabases(client, editorStore);
           stopFiles = trackServerFiles(client, editorStore);
@@ -62,6 +65,7 @@ export function useEngine(): EngineState {
       stopTracking?.();
       stopAddresses?.();
       stopServers?.();
+      stopSniffers?.();
       stopSticky?.();
       stopVlans?.();
       stopFiles?.();

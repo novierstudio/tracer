@@ -22,6 +22,7 @@ import { InterfacesTab } from './InterfacesTab';
 import { PhysicalTab } from './PhysicalTab';
 import { ServicesTab } from './ServicesTab';
 import { IotThingTab } from './IotThingTab';
+import { SnifferGui } from './SnifferGui';
 import { WirelessConfigTab } from './WirelessConfigTab';
 import { LapStatusTab, WlcConfigTab } from './WlcConfigTab';
 import { formatCidr } from './ipv4';
@@ -55,24 +56,37 @@ type Props = {
 };
 
 /**
- * Routers and switches get an IOS CLI; end hosts get a desktop, as in the UI/UX doc. An IoT thing
- * is a host with no desktop.
+ * What the last tab holds: routers and switches get an IOS CLI, end hosts a desktop, as in the
+ * UI/UX doc, and a sniffer its GUI. A hub has none, and an IoT thing is a host with no desktop.
  */
-const isHost = (device: Device): device is Extract<Device, { kind: 'pc' | 'server' }> =>
-  device.kind === 'server' || (device.kind === 'pc' && !device.config.iot);
-const hasConsole = (device: Device) =>
-  isHost(device) || device.kind === 'router' || device.kind === 'switch';
+const CONSOLE_LABELS = { cli: 'CLI', desktop: 'Desktop', gui: 'GUI' } as const;
+
+function consoleView(device: Device): keyof typeof CONSOLE_LABELS | undefined {
+  switch (device.kind) {
+    case 'router':
+    case 'switch':
+      return 'cli';
+    case 'pc':
+      return device.config.iot ? undefined : 'desktop';
+    case 'server':
+      return 'desktop';
+    case 'sniffer':
+      return 'gui';
+    default:
+      return undefined;
+  }
+}
 
 export function DeviceInspector({ device, topology, tab, onTabChange, focusConsole }: Props) {
   const rows = portRows(topology, device);
-  const host = isHost(device);
+  const view = consoleView(device);
   const model = findDeviceModel(device.model);
   const modular = model?.slots !== undefined;
   // Only a server has services, a hub has no console and only a modular device has a Physical
   // tab; a tab kept from another device falls back to Config.
   const shown =
     (tab === 'services' && device.kind !== 'server') ||
-    (tab === 'console' && !hasConsole(device)) ||
+    (tab === 'console' && !view) ||
     (tab === 'physical' && !modular)
       ? 'config'
       : tab;
@@ -89,9 +103,7 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
         {modular && <TabsTrigger value="physical">Physical</TabsTrigger>}
         <TabsTrigger value="config">Config</TabsTrigger>
         {device.kind === 'server' && <TabsTrigger value="services">Services</TabsTrigger>}
-        {hasConsole(device) && (
-          <TabsTrigger value="console">{host ? 'Desktop' : 'CLI'}</TabsTrigger>
-        )}
+        {view && <TabsTrigger value="console">{CONSOLE_LABELS[view]}</TabsTrigger>}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <TabsContent value="overview">
@@ -113,17 +125,39 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
             <ServicesTab key={device.id} device={device} />
           </TabsContent>
         )}
-        {!hasConsole(device) ? null : isHost(device) ? (
-          <TabsContent value="console" className="h-full">
-            <HostDesktop device={device} focusPrompt={focusConsole} />
-          </TabsContent>
-        ) : (
-          <TabsContent value="console" className="h-full pt-2 pr-1 pb-2 pl-3">
-            <DeviceTerminal device={device.id} autoFocus={focusConsole} />
-          </TabsContent>
-        )}
+        {view && <ConsoleContent device={device} view={view} focusConsole={focusConsole} />}
       </div>
     </Tabs>
+  );
+}
+
+function ConsoleContent({
+  device,
+  view,
+  focusConsole,
+}: {
+  device: Device;
+  view: keyof typeof CONSOLE_LABELS;
+  focusConsole: boolean;
+}) {
+  if (device.kind === 'sniffer') {
+    return (
+      <TabsContent value="console">
+        <SnifferGui device={device} />
+      </TabsContent>
+    );
+  }
+  if (view === 'desktop' && (device.kind === 'pc' || device.kind === 'server')) {
+    return (
+      <TabsContent value="console" className="h-full">
+        <HostDesktop device={device} focusPrompt={focusConsole} />
+      </TabsContent>
+    );
+  }
+  return (
+    <TabsContent value="console" className="h-full pt-2 pr-1 pb-2 pl-3">
+      <DeviceTerminal device={device.id} autoFocus={focusConsole} />
+    </TabsContent>
   );
 }
 
