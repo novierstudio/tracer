@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, select, switch24, terminalIn } from './lab';
+import { fastForward, openConfig, switch24, terminalIn } from './lab';
 import { ROUTED_LAB, type DevWindow } from './routed';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -65,15 +65,14 @@ test('a loop of switches blocks one port: its light turns amber and show spannin
   await expect(sw2ToSw3.nth(0)).toHaveAttribute('data-state', 'up');
   await expect(sw2ToSw3.nth(1)).toHaveAttribute('data-state', 'pending');
 
-  await select(page, 'dev_SW3');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_SW3');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();
   await expect.poll(cli.lastRow).toBe('SW3>');
   await cli.run('enable', 'SW3#');
 
-  // The inspector is narrower than IOS output, so rows wrap and the echo scrolls out of view:
+  // Long IOS rows wrap in the window and the echo scrolls out of view:
   // wait for the output with spaces removed. Unit tests pin the column layout.
   await page.keyboard.type('show spanning-tree');
   await page.keyboard.press('Enter');
@@ -127,8 +126,7 @@ test('a lab pings within seconds of loading, and Lab settings switches it to the
   expect(elapsed).toBeGreaterThan(3_000);
   expect(elapsed).toBeLessThan(8_000);
 
-  await select(page, 'dev_SW1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_SW1');
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();

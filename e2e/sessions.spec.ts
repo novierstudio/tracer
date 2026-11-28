@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { hostnameInStore, openLab, select, terminalIn } from './lab';
+import { hostnameInStore, openConfig, openLab, select, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('configures R1 from the inspector CLI, undoes it, and keeps its scrollback', async ({
+test('configures R1 from the CLI in its window, undoes it, and keeps its scrollback', async ({
   page,
 }) => {
   await openLab(page);
-  await select(page, 'dev_R1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_R1');
   const hostname = inspector.getByRole('textbox', { name: 'Hostname' });
   const cli = terminalIn(page, inspector);
 
@@ -31,19 +30,20 @@ test('configures R1 from the inspector CLI, undoes it, and keeps its scrollback'
   expect(await hostnameInStore(page, 'dev_R1')).toBe('R1');
 
   const transcript = await cli.rows();
-  await select(page, 'dev_SW1');
-  await expect(hostname).toHaveValue('SW1');
-  await expect.poll(cli.rows).toEqual(['SW1>']);
+  const sw1 = await openConfig(page, 'SW1');
+  await expect(sw1.getByRole('textbox', { name: 'Hostname' })).toHaveValue('SW1');
+  await expect.poll(terminalIn(page, sw1).rows).toEqual(['SW1>']);
 
-  await select(page, 'dev_R1');
+  // Closed and opened again, R1's CLI still has its scrollback.
+  await inspector.getByRole('button', { name: 'Close window' }).click();
+  await openConfig(page, 'R1');
   await expect.poll(cli.rows).toEqual(transcript);
   expect(transcript).toEqual(expect.arrayContaining(['R1>en', 'EDGE(config)#end', 'EDGE#']));
 });
 
 test('asks for the console password without echoing it', async ({ page }) => {
   await openLab(page);
-  await select(page, 'dev_R2');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_R2');
   const cli = terminalIn(page, inspector);
 
   await inspector.getByRole('tab', { name: 'CLI' }).click();
@@ -72,8 +72,7 @@ test('the bottom Terminal tab follows the selected router or switch', async ({ p
   await terminal.input.focus();
   await terminal.run('enable', 'SW1#');
 
-  // The inspector's CLI shows the same console, so what one prints the other shows.
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await inspector.getByRole('tab', { name: 'CLI' }).click();
-  await expect.poll(terminalIn(page, inspector).rows).toEqual(['SW1>enable', 'SW1#']);
+  // The config window's CLI shows the same console, so what one prints the other shows.
+  const win = await openConfig(page, 'SW1');
+  await expect.poll(terminalIn(page, win).rows).toEqual(['SW1>enable', 'SW1#']);
 });

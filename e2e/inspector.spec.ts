@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openConfig } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -92,9 +93,9 @@ const hostnameInStore = (page: Page) =>
     return topology.devices['dev_R1']?.config.hostname;
   });
 
-test('renames the selected device from the inspector, and undo restores it', async ({ page }) => {
+test('renames a device from its config window, and undo restores it', async ({ page }) => {
   await openWithFixture(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'R1');
   const hostname = inspector.getByRole('textbox', { name: 'Hostname' });
 
   await expect(hostname).toHaveValue('R1');
@@ -118,7 +119,7 @@ test('renames the selected device from the inspector, and undo restores it', asy
 
 test('navigates the device tabs with the keyboard', async ({ page }) => {
   await openWithFixture(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'R1');
 
   await inspector.getByRole('tab', { name: 'Overview' }).focus();
   await page.keyboard.press('ArrowRight');

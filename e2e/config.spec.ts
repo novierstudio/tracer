@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openLab, select, terminalIn } from './lab';
+import { openConfig, openLab, terminalIn } from './lab';
 
 // Tall enough that R1's whole running-config fits in the terminal's visible rows.
 test.use({ viewport: { width: 1440, height: 1600 } });
@@ -8,8 +8,7 @@ test('configures R1 from the Config tab, sees it in show run, and undoes the las
   page,
 }) => {
   await openLab(page);
-  await select(page, 'dev_R1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'R1');
   await inspector.getByRole('tab', { name: 'Config' }).click();
   await inspector.getByRole('switch', { name: 'Show equivalent IOS' }).click();
 
@@ -39,7 +38,7 @@ test('configures R1 from the Config tab, sees it in show run, and undoes the las
   await expect.poll(cli.lastRow).toBe('R1>');
   await cli.run('enable', 'R1#');
   await cli.run('show running-config', 'R1#');
-  // The inspector's terminal is narrow, so long lines wrap onto several rows. Compare the text
+  // The window's terminal is narrow, so long lines wrap onto several rows. Compare the text
   // with whitespace removed, which joins wrapped rows back up.
   const squash = (text: string) => text.replace(/\s+/g, '');
   const transcript = async () => squash((await cli.rows()).join(''));

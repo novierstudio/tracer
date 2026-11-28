@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, select, terminalIn } from './lab';
+import { fastForward, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page, title: string, hostnames: readonly string[]) {
@@ -34,8 +34,7 @@ test('the layer 3 switch sample routes between VLANs: PC1 pings PC3, and MLS1 li
   // A VLAN interface comes up once spanning tree forwards a port in its VLAN.
   await fastForward(page);
 
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await device(page, 'PC1').locator('.device-tile').dblclick();
+  const inspector = await openConfig(page, 'PC1');
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
   const prompt = terminalIn(page, inspector);
   await expect.poll(prompt.lastRow).toBe('C:\\>');
@@ -52,9 +51,8 @@ test('the layer 3 switch sample routes between VLANs: PC1 pings PC3, and MLS1 li
   const trace = (await output()).slice((await output()).lastIndexOf('tracert'));
   expect(trace).toMatch(/1.*192\.168\.10\.1.*2.*192\.168\.20\.10/);
 
-  await select(page, 'dev_lsMLS1');
-  await inspector.getByRole('tab', { name: 'CLI' }).click();
-  const cli = terminalIn(page, inspector);
+  const cliWindow = await openConfig(page, 'dev_lsMLS1');
+  const cli = terminalIn(page, cliWindow);
   await cli.input.focus();
   await expect.poll(cli.lastRow).toBe('MLS1>');
   await cli.run('enable', 'MLS1#');
@@ -77,8 +75,7 @@ test('the layer 3 switch OSPF sample: MLS1 lends PC1 its address, PC1 pings past
   // OSPF waits 8 simulated seconds before it elects a DR, then goes FULL.
   await fastForward(page, 12);
 
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await device(page, 'PC1').locator('.device-tile').dblclick();
+  const inspector = await openConfig(page, 'PC1');
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
   const prompt = terminalIn(page, inspector);
   await expect.poll(prompt.lastRow).toBe('C:\\>');
@@ -95,9 +92,8 @@ test('the layer 3 switch OSPF sample: MLS1 lends PC1 its address, PC1 pings past
   await page.keyboard.press('Enter');
   await expect.poll(output, { timeout: 15_000 }).toContain('Sent=4,Received=4,Lost=0');
 
-  await select(page, 'dev_lsoMLS1');
-  await inspector.getByRole('tab', { name: 'CLI' }).click();
-  const cli = terminalIn(page, inspector);
+  const cliWindow = await openConfig(page, 'dev_lsoMLS1');
+  const cli = terminalIn(page, cliWindow);
   await cli.input.focus();
   await expect.poll(cli.lastRow).toBe('MLS1>');
   await cli.run('enable', 'MLS1#');

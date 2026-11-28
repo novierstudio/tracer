@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, select, terminalIn } from './lab';
+import { fastForward, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -178,20 +178,17 @@ test('builds router-on-a-stick from the CLI and shows its live routes and MAC ta
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openLab(page);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  const cli = terminalIn(page, inspector);
-
-  /** Pastes a config into the selected device's CLI and waits for the last prompt. */
+  /** Pastes a config into the device's CLI, waits for the last prompt and returns the CLI. */
   const paste = async (device: string, lines: string[], prompt: string) => {
-    await select(page, device);
-    await inspector.getByRole('tab', { name: 'CLI' }).click();
+    const cli = terminalIn(page, await openConfig(page, device));
     await cli.input.focus();
     await page.evaluate((text) => navigator.clipboard.writeText(text), `${lines.join('\n')}\n`);
     await page.keyboard.press('ControlOrMeta+V');
     await expect.poll(cli.lastRow).toBe(prompt);
+    return cli;
   };
-  await paste('dev_R1', R1_CONFIG, 'R1#');
-  await paste('dev_SW1', SW1_CONFIG, 'SW1#');
+  const r1 = await paste('dev_R1', R1_CONFIG, 'R1#');
+  let cli = await paste('dev_SW1', SW1_CONFIG, 'SW1#');
   // The access ports and the trunk just joined VLANs 10 and 20, so spanning tree starts them over.
   await fastForward(page);
 
@@ -202,7 +199,7 @@ test('builds router-on-a-stick from the CLI and shows its live routes and MAC ta
     expect.objectContaining({ kind: 'summary', received: 2 }),
   ]);
 
-  // The inspector is narrower than IOS output, so rows wrap; compare text with spaces removed.
+  // Long rows wrap in the window's terminal; compare text with spaces removed.
   // Unit tests pin the column layout.
   const shown = async () => (await cli.rows()).join('').replace(/\s+/g, '');
   const text = (lines: string[]) => lines.join('').replace(/\s+/g, '');
@@ -224,7 +221,7 @@ test('builds router-on-a-stick from the CLI and shows its live routes and MAC ta
     'SW1#',
   ]);
 
-  await select(page, 'dev_R1');
+  cli = r1;
   await cli.input.focus();
   await showCommand('show ip route', [
     'Gateway of last resort is not set',

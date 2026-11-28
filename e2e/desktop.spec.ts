@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, terminalIn } from './lab';
+import { fastForward, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -110,8 +110,7 @@ test('sets an address in IP Configuration, then pings from the Command Prompt', 
   page,
 }) => {
   await openLab(page);
-  await select(page, 'dev_PC0');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_PC0');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
 
   await inspector.getByRole('button', { name: /IP Configuration/ }).click();
@@ -186,8 +185,7 @@ test('sets an address in IP Configuration, then pings from the Command Prompt', 
 
 test('stops a running ping with Ctrl+C', async ({ page }) => {
   await openLab(page);
-  await select(page, 'dev_PC1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'dev_PC1');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
 

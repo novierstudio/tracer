@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fastForward, gotoCanvas, terminalIn } from './lab';
+import { configWindow, fastForward, gotoCanvas, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -9,7 +9,7 @@ const device = (page: Page, hostname: string) =>
 const linkInfo = (inspector: Locator) =>
   inspector.getByRole('region', { name: 'Link information' }).getByRole('status');
 
-/** Rows wrap in the narrow inspector, so output is compared with whitespace removed. */
+/** Long rows wrap in a config window, so output is compared with whitespace removed. */
 const squeeze = (text: string) => text.replace(/\s+/g, '');
 
 async function openSample(page: Page) {
@@ -37,7 +37,7 @@ test('Laptop1 joins HomeNet from its PC Wireless app, leases an address and ping
   await fastForward(page, 2);
 
   await device(page, 'Laptop1').locator('.device-tile').dblclick();
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = configWindow(page, 'Laptop1');
   await inspector.getByRole('button', { name: /PC Wireless/ }).click();
   await expect(linkInfo(inspector)).toHaveText('Not associated with any network.');
 

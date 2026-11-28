@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { select, terminalIn } from './lab';
+import { openConfig, terminalIn } from './lab';
 import { openRoutedLab } from './routed';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -8,8 +8,7 @@ test('traces, pings until Ctrl+C and clears ARP from PC1, and traces from R1', a
   // Four commands, one of them a second per reply in real time, need longer than the default.
   test.setTimeout(60_000);
   await openRoutedLab(page);
-  await select(page, 'dev_PC1');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, 'PC1');
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
 
@@ -65,13 +64,13 @@ test('traces, pings until Ctrl+C and clears ARP from PC1, and traces from R1', a
     'C:\\>',
   ]);
 
-  await select(page, 'dev_R1');
-  await inspector.getByRole('tab', { name: 'CLI' }).click();
-  const cli = terminalIn(page, inspector);
+  const router = await openConfig(page, 'R1');
+  await router.getByRole('tab', { name: 'CLI' }).click();
+  const cli = terminalIn(page, router);
   await cli.input.focus();
   await page.keyboard.press('Enter');
   await expect.poll(cli.lastRow).toBe('R1>');
-  // The inspector is narrower than IOS output, so long rows wrap; compare without spaces.
+  // Long IOS rows wrap in the window; compare without spaces.
   const text = async () => (await cli.rows()).join('').replace(/\s+/g, '');
   await page.keyboard.type('traceroute 192.168.2.10');
   await page.keyboard.press('Enter');

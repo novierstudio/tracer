@@ -22,25 +22,25 @@ test('Ctrl+K opens the palette and "dark" switches the theme', async ({ page }) 
 
 test('toggles a panel from the top bar button and returns focus to it', async ({ page }) => {
   await page.goto('./');
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const bottom = page.getByRole('region', { name: 'Bottom panel' });
   const search = page.getByRole('button', { name: 'Command palette' });
-  await expect(inspector).toBeVisible();
+  await expect(bottom).toBeHidden();
 
   await search.click();
-  await page.keyboard.type('inspector');
+  await page.keyboard.type('bottom panel');
   await page.keyboard.press('Enter');
 
-  await expect(inspector).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Toggle inspector' })).toHaveAttribute(
+  await expect(bottom).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Toggle bottom panel' })).toHaveAttribute(
     'aria-pressed',
-    'false',
+    'true',
   );
   await expect(search).toBeFocused();
 
   // The command it just ran comes first next time.
   await page.keyboard.press('Control+k');
   await expect(palette(page).getByRole('group', { name: 'Recent' })).toContainText(
-    'Toggle inspector',
+    'Toggle bottom panel',
   );
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();

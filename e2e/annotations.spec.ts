@@ -71,11 +71,15 @@ test('an area box drawn behind two devices survives edits, undo and a save and r
   // Behind links (z 0) and devices.
   await expect(areas(page)).toHaveCSS('z-index', '-1');
 
-  // The inspector shows the selected area; a swatch recolours it.
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await expect(inspector.getByRole('heading', { name: 'Area box' })).toBeVisible();
-  await inspector.getByRole('radio', { name: 'Teal' }).click();
+  // Open config shows the selected area in a window; a swatch recolours it.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('open config');
+  await page.keyboard.press('Enter');
+  const win = page.getByRole('dialog', { name: 'Area box' });
+  await win.getByRole('radio', { name: 'Teal' }).click();
   await expect.poll(async () => (await annotations(page))[0]?.color).toBe('teal');
+  await page.keyboard.press('Escape');
+  await expect(win).toBeHidden();
 
   // The bottom-right handle makes it bigger.
   const drawn = (await annotations(page))[0]!;

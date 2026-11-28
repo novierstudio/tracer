@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openConfig, openLab } from './lab';
 
 const regions = (page: Page) => ({
   topBar: page.getByRole('banner'),
   rail: page.getByRole('navigation', { name: 'Palette sections' }),
   palette: page.getByRole('complementary', { name: 'Device palette' }),
   canvas: page.getByRole('main', { name: 'Canvas' }),
-  inspector: page.getByRole('complementary', { name: 'Inspector' }),
   bottom: page.getByRole('region', { name: 'Bottom panel' }),
   statusBar: page.getByRole('contentinfo'),
 });
@@ -18,7 +18,7 @@ test.describe('desktop shell', () => {
     const r = regions(page);
 
     await expect(page).toHaveTitle('Tracer');
-    for (const region of [r.topBar, r.rail, r.palette, r.canvas, r.inspector, r.statusBar]) {
+    for (const region of [r.topBar, r.rail, r.palette, r.canvas, r.statusBar]) {
       await expect(region).toBeVisible();
     }
     await expect(r.bottom).toBeHidden();
@@ -48,15 +48,12 @@ test.describe('desktop shell', () => {
       'aria-pressed',
       'false',
     );
-    await page.keyboard.press(']');
-    await expect(r.inspector).toBeHidden();
     await page.keyboard.press('`');
     await expect(r.bottom).toBeVisible();
 
     await page.reload();
     await expect(r.canvas).toBeVisible();
     await expect(r.palette).toBeHidden();
-    await expect(r.inspector).toBeHidden();
     await expect(r.bottom).toBeVisible();
 
     await page.keyboard.press('[');
@@ -163,8 +160,10 @@ test.describe('phone', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test('has no horizontal scroll and opens side panels as drawers', async ({ page }) => {
-    await page.goto('./');
+  test('has no horizontal scroll, opens the palette as a drawer and config full screen', async ({
+    page,
+  }) => {
+    await openLab(page);
     const r = regions(page);
 
     await expect(r.canvas).toBeVisible();
@@ -177,9 +176,11 @@ test.describe('phone', () => {
     expect(await horizontalOverflow(page)).toBe(0);
     await page.getByRole('button', { name: 'Close' }).click();
 
-    await page.getByRole('button', { name: 'Toggle inspector' }).click();
-    await expect(page.getByRole('dialog', { name: 'Inspector' })).toBeVisible();
+    const win = await openConfig(page, 'R1');
+    expect(await win.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
     expect(await horizontalOverflow(page)).toBe(0);
+    await win.getByRole('button', { name: 'Close window' }).click();
+    await expect(win).toBeHidden();
   });
 
   test('the design system gallery has no horizontal scroll', async ({ page }) => {

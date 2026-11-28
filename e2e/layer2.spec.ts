@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, select, terminalIn } from './lab';
+import { fastForward, openConfig, terminalIn } from './lab';
 import type { DevWindow } from './routed';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -32,16 +32,15 @@ async function openSample(page: Page, name: string) {
   await fastForward(page);
 }
 
-/** Opens a switch's CLI in the inspector, in privileged EXEC. */
+/** Opens a switch's CLI in its config window, in privileged EXEC. */
 async function cliOf(page: Page, device: string, hostname: string) {
-  await select(page, device);
-  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const inspector = await openConfig(page, device);
   await inspector.getByRole('tab', { name: 'CLI' }).click();
   const cli = terminalIn(page, inspector);
   await cli.input.focus();
   await expect.poll(cli.lastRow).toBe(`${hostname}>`);
   await cli.run('enable', `${hostname}#`);
-  // The inspector is narrower than IOS output, so rows wrap: compare with spaces removed.
+  // Long IOS rows wrap in the window: compare with spaces removed.
   const shown = async () => (await cli.rows()).join('').replace(/\s+/g, '');
   return { cli, shown };
 }

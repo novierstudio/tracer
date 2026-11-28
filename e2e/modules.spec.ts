@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoCanvas, terminalIn } from './lab';
+import { configWindow, gotoCanvas, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
+const inspector = (page: Page) => configWindow(page, 'Router0');
 
 async function dropDevice(page: Page, name: string, x: number, y: number) {
   await page
@@ -21,7 +21,7 @@ test('an HWIC-2T fitted to a 2911 with the power off adds Serial0/0/0', async ({
   await dropDevice(page, '2960-24TT', 620, 420);
   await expect(device(page, 'Switch0')).toBeVisible();
 
-  await device(page, 'Router0').locator('.device-tile').click();
+  await device(page, 'Router0').locator('.device-tile').dblclick();
   await inspector(page).getByRole('tab', { name: 'Physical' }).click();
   const slot = inspector(page).getByRole('combobox', { name: 'Slot 0/0' });
   await expect(slot).toBeDisabled();
@@ -36,11 +36,13 @@ test('an HWIC-2T fitted to a 2911 with the power off adds Serial0/0/0', async ({
 
   await inspector(page).getByRole('tab', { name: 'CLI' }).click();
   const terminal = terminalIn(page, inspector(page));
-  await expect.poll(terminal.lastRow).toBe('Router0>');
+  // The window opened on the CLI, so its console session saw the router restart.
+  await expect.poll(terminal.lastRow).toBe('Press RETURN to get started!');
   await terminal.input.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(terminal.lastRow).toBe('Router0>');
   await terminal.run('show ip interface brief', 'Router0>');
-  // The inspector's terminal is narrow, so each row wraps after the IP-Address column.
-  const interfaces = (await terminal.rows()).map((row) => /^(\S+)\s+unassigned$/.exec(row)?.[1]);
+  const interfaces = (await terminal.rows()).map((row) => /^(\S+)\s+unassigned\b/.exec(row)?.[1]);
   expect(interfaces.filter(Boolean)).toEqual([
     'GigabitEthernet0/0',
     'GigabitEthernet0/1',
