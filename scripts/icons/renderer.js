@@ -16,20 +16,20 @@ const ELEVATION = 30;
 /** Half the side of the square view, in model units. A class shares one scale across models. */
 export const SIZE_CLASSES = { large: 2.35, medium: 2.0, small: 1.6 };
 
-/** The colour family: warm off-whites, mid greys and charcoal, with Tracer's accent. */
+/** The colour family: warm off-whites, warm greys and charcoal, with no accent hue. */
 export const COLORS = {
   shell: '#efebe3',
   trim: '#dcd5c7',
   grey: '#aaa69e',
-  steel: '#c4c6c8',
+  steel: '#c6c2ba',
   slate: '#77746e',
   charcoal: '#45433f',
   black: '#2e2d2b',
-  accent: '#5b5bd6',
-  accentLight: '#9a9bf0',
-  screen: '#c3c5f3',
-  glass: '#d9e6ee',
-  glow: '#ffe7a8',
+  accent: '#4d4a45',
+  accentLight: '#9c978e',
+  screen: '#d5d0c6',
+  glass: '#e4dfd5',
+  glow: '#f6f1e6',
 };
 
 function toonRamp(bands = [96, 150, 208, 255]) {
@@ -207,8 +207,8 @@ export function createSpriteRenderer() {
   const passCamera = new THREE.Camera();
 
   function lights(scene) {
-    scene.add(new THREE.HemisphereLight(0xf7f5ee, 0x8f969c, 1.05));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.45);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x909090, 1.05));
+    const key = new THREE.DirectionalLight(0xffffff, 1.45);
     key.position.set(-5, 10, 7);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -223,7 +223,7 @@ export function createSpriteRenderer() {
     key.shadow.bias = -0.0002;
     key.shadow.normalBias = 0.02;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdce4f1, 0.5);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.5);
     fill.position.set(6, 5, -6);
     scene.add(fill);
   }
