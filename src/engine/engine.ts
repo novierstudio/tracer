@@ -391,6 +391,8 @@ export function createEngine({
       if (next) devices.set(id, next);
       else devices.delete(id);
     }
+    // Before the radios are asked what they broadcast: a removed device has no context to ask.
+    for (const id of touched) if (running.has(id) && !devices.get(id)?.powered) stop(id);
 
     const transitions: [SimLink, boolean][] = [];
     const changes = { ...patch.links, ...wirelessPatch() };
@@ -404,8 +406,6 @@ export function createEngine({
       else links.set(id, { link: next, up: false, generation: 0 });
     }
     indexPorts();
-
-    for (const id of touched) if (running.has(id) && !devices.get(id)?.powered) stop(id);
 
     transitions.push(...linkTransitions(() => true));
     for (const [link, up] of transitions) linkChanged(link, up);
