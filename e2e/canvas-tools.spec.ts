@@ -144,16 +144,6 @@ test('dragging from a device edge to another device cables their first free port
   expect(await positions(page)).toMatchObject({ R2: { x: 416, y: 64 } });
 });
 
-test('the device context menu deletes the device', async ({ page }) => {
-  await openLab(page);
-  await tile(page, 'R2').click({ button: 'right' });
-  const menu = page.getByRole('menu', { name: 'Canvas menu' });
-  await expect(menu.getByRole('menuitem', { name: 'Open CLI' })).toBeVisible();
-  await menu.getByRole('menuitem', { name: /Delete device/ }).click();
-  await expect(device(page, 'R2')).toHaveCount(0);
-  await expect(device(page, 'R1')).toBeVisible();
-});
-
 test('R, S and P add a router, switch and PC under the pointer', async ({ page }) => {
   await gotoCanvas(page);
   const box = (await canvas(page).boundingBox())!;

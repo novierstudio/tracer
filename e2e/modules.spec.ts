@@ -1,19 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { configWindow, gotoCanvas, terminalIn } from './lab';
+import { configWindow, dropDevice, gotoCanvas, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
 const inspector = (page: Page) => configWindow(page, 'Router0');
-
-async function dropDevice(page: Page, name: string, x: number, y: number) {
-  await page
-    .getByRole('complementary', { name: 'Device palette' })
-    .getByText(name, { exact: true })
-    .dragTo(canvas(page), { targetPosition: { x, y } });
-}
 
 test('an HWIC-2T fitted to a 2911 with the power off adds Serial0/0/0', async ({ page }) => {
   await gotoCanvas(page);

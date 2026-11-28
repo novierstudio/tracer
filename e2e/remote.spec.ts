@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoCanvas, openConfig, terminalIn } from './lab';
+import { dropDevice, gotoCanvas, openConfig, terminalIn } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -18,16 +18,8 @@ type DevWindow = {
   };
 };
 
-const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
   page.getByRole('group', { name: new RegExp(`^${hostname},`) });
-
-async function dropDevice(page: Page, name: string, x: number, y: number) {
-  await page
-    .getByRole('complementary', { name: 'Device palette' })
-    .getByText(name, { exact: true })
-    .dragTo(canvas(page), { targetPosition: { x, y } });
-}
 
 const idOf = (page: Page, hostname: string) =>
   page.evaluate((name) => {

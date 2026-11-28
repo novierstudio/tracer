@@ -26,16 +26,7 @@ function useNodeData(id: string): DeviceNodeData | undefined {
 }
 
 function Light({ at, state }: { at: Vec; state: LinkLight }) {
-  if (state === 'down') {
-    const d = 2.6;
-    return (
-      <g className="link-light" data-state={state}>
-        <circle cx={at.x} cy={at.y} r={4.5} />
-        <path d={`M${at.x - d},${at.y - d}l${2 * d},${2 * d}m0,${-2 * d}l${-2 * d},${2 * d}`} />
-      </g>
-    );
-  }
-  return <circle className="link-light" data-state={state} cx={at.x} cy={at.y} r={3.5} />;
+  return <circle className="link-light" data-state={state} cx={at.x} cy={at.y} r={4} />;
 }
 
 function PortLabel({ at, text }: { at: Vec; text: string }) {

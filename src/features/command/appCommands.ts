@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  GalleryHorizontalIcon,
   InfoIcon,
   KeyboardIcon,
   MaximizeIcon,
@@ -7,7 +8,6 @@ import {
   MoonIcon,
   PaletteIcon,
   PanelBottomIcon,
-  PanelLeftIcon,
   PlayIcon,
   RadioIcon,
   SunIcon,
@@ -34,8 +34,8 @@ export function appCommands({ mode, runShortcut, openHelp }: ShellActions): Comm
       id: 'view.togglePalette',
       title: 'Toggle device palette',
       group: 'View',
-      keywords: ['left', 'panel', 'sidebar', 'devices'],
-      icon: PanelLeftIcon,
+      keywords: ['bottom', 'strip', 'panel', 'devices', 'catalog'],
+      icon: GalleryHorizontalIcon,
       ...viaShortcut('togglePalette'),
     },
     {

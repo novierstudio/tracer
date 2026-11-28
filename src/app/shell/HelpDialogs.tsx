@@ -32,6 +32,10 @@ export function HelpDialogs({ open, onOpenChange }: HelpDialogsProps) {
               <span className="text-fg-2">Leave focus mode</span>
               <Kbd>Esc</Kbd>
             </li>
+            <li className="flex h-9 break-inside-avoid items-center justify-between gap-4 border-b border-line">
+              <span className="text-fg-2">Pan the canvas</span>
+              <Kbd>Right or middle drag</Kbd>
+            </li>
           </ul>
         </DialogContent>
       </Dialog>

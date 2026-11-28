@@ -61,21 +61,24 @@
   outline-offset: 4px;
 }
 
-/* The tile takes the pane's colour, React Flow's over the canvas's, so cables stop at its edge
-   instead of running under the art. */
+/* The sprite sits straight on the canvas. Every state is a drop-shadow, which follows the art's
+   outline rather than a box around it. Only a device in some state pays for the filter. */
 .device-tile {
-  border-radius: 12px;
-  background: linear-gradient(var(--xy-background-color, var(--xy-background-color-default)) 0 0)
-    var(--surface-0);
+  --tile-lift: drop-shadow(0 0 0 transparent);
+  --tile-ring: drop-shadow(0 0 0 transparent);
   transition:
-    box-shadow 150ms ease-out,
-    outline-color 150ms ease-out;
+    filter 150ms ease-out,
+    scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.react-flow__node:hover .device-tile,
+.react-flow__node.selected .device-tile,
+.react-flow__node.dragging .device-tile {
+  filter: var(--tile-ring) var(--tile-lift);
 }
 
 .react-flow__node:hover .device-tile {
-  box-shadow:
-    0 0 0 1px var(--line-strong),
-    0 6px 16px -6px hsl(var(--shadow-color) / 0.45);
+  --tile-lift: drop-shadow(0 4px 6px hsl(var(--shadow-color) / 0.35));
 }
 
 /* The hover card shows over the canvas but never takes a click meant for what lies under it.
@@ -85,10 +88,28 @@
 }
 
 .react-flow__node.selected .device-tile {
-  box-shadow:
-    0 0 0 2px var(--surface-0),
-    0 0 0 4px var(--accent),
-    0 6px 16px -6px hsl(var(--shadow-color) / 0.45);
+  --tile-ring: drop-shadow(0 0 1px var(--accent)) drop-shadow(0 0 1px var(--accent))
+    drop-shadow(0 0 3px color-mix(in oklab, var(--accent) 70%, transparent));
+}
+
+/* Picked up: the art shrinks a little under a deeper shadow, and springs back when it lands. */
+.react-flow__node.dragging .device-tile {
+  --tile-lift: drop-shadow(0 10px 10px hsl(var(--shadow-color) / 0.4));
+  scale: 0.9;
+  transition:
+    filter 120ms ease-out,
+    scale 120ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-tile,
+  .react-flow__node.dragging .device-tile {
+    transition: none;
+  }
+
+  .react-flow__node.dragging .device-tile {
+    scale: none;
+  }
 }
 
 .device-node:not([data-powered]) {
@@ -124,14 +145,17 @@
 }
 
 .is-cabling .react-flow__node:hover .device-tile {
-  box-shadow:
-    0 0 0 2px var(--surface-0),
-    0 0 0 4px color-mix(in oklab, var(--accent) 50%, transparent);
+  --tile-ring: drop-shadow(0 0 2px color-mix(in oklab, var(--accent) 80%, transparent))
+    drop-shadow(0 0 4px color-mix(in oklab, var(--accent) 50%, transparent));
 }
 
-.device-tile[data-cable-role] {
-  outline: 2px dashed var(--accent);
-  outline-offset: 4px;
+/* A device the cable tool has picked stands on a dashed ring, as a unit picked in a game does. */
+.device-tile[data-cable-role]::before {
+  content: '';
+  position: absolute;
+  inset: 26px -8px -10px;
+  border: 2px dashed var(--accent);
+  border-radius: 50%;
 }
 
 /* Links */
@@ -218,7 +242,7 @@
 .link-light {
   fill: var(--light-unknown);
   stroke: var(--surface-0);
-  stroke-width: 2;
+  stroke-width: 1.5;
   paint-order: stroke;
 }
 
@@ -227,21 +251,11 @@
 }
 
 .link-light[data-state='pending'] {
-  fill: var(--surface-0);
-  stroke: var(--warn);
-  stroke-width: 1.75;
+  fill: var(--warn);
 }
 
-.link-light[data-state='down'] circle {
-  fill: var(--surface-0);
-  stroke: var(--err);
-  stroke-width: 1.5;
-}
-
-.link-light[data-state='down'] path {
-  stroke: var(--err);
-  stroke-width: 1.5;
-  stroke-linecap: round;
+.link-light[data-state='down'] {
+  fill: var(--err);
 }
 
 .port-label rect {
