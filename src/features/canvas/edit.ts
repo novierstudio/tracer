@@ -238,11 +238,12 @@ export function startTyping(tool: 'note' | 'text', position: Point) {
   canvasUi.setState({ edit: { kind: 'new', annotation: draftSpec(tool, position) } });
 }
 
-/** Edits an annotation's text in place. Shapes have none. */
-export function editText(id: AnnotationId) {
+/** Edits an annotation's text in place. False for a shape, which has none. */
+export function editText(id: AnnotationId): boolean {
   const annotation = editorStore.getState().topology.annotations[id];
-  if (!annotation || annotationText(annotation) === undefined) return;
+  if (!annotation || annotationText(annotation) === undefined) return false;
   canvasUi.setState({ edit: { kind: 'annotation', annotation: id } });
+  return true;
 }
 
 export function startRename(device: DeviceId) {

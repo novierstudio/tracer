@@ -1,6 +1,6 @@
 import { Trash2Icon } from 'lucide-react';
 import { Switch } from 'radix-ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { findDeviceModel } from '@/devices/catalog';
 import type { HostAddressing } from '@/engine/api';
 import { HostDesktop } from '@/features/desktop/HostDesktop';
@@ -83,6 +83,15 @@ function consoleView(device: Device): keyof typeof CONSOLE_LABELS | undefined {
   }
 }
 
+/**
+ * A click on the console tab hands the keyboard to the terminal it shows, also when the tab was
+ * already selected and so nothing remounts to take focus.
+ */
+function focusTerminal(event: MouseEvent<HTMLElement>) {
+  const tabs = event.currentTarget.closest('[data-slot="device-tabs"]');
+  tabs?.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus();
+}
+
 export function DeviceInspector({ device, topology, tab, onTabChange, focusConsole }: Props) {
   const rows = portRows(topology, device);
   const view = consoleView(device);
@@ -100,6 +109,7 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
       : tab;
   return (
     <Tabs
+      data-slot="device-tabs"
       value={shown}
       onValueChange={(value) => onTabChange(value as DeviceTab)}
       className="flex min-h-0 flex-1 flex-col"
@@ -111,7 +121,11 @@ export function DeviceInspector({ device, topology, tab, onTabChange, focusConso
         {physical && <TabsTrigger value="physical">Physical</TabsTrigger>}
         <TabsTrigger value="config">Config</TabsTrigger>
         {device.kind === 'server' && <TabsTrigger value="services">Services</TabsTrigger>}
-        {view && <TabsTrigger value="console">{CONSOLE_LABELS[view]}</TabsTrigger>}
+        {view && (
+          <TabsTrigger value="console" onClick={focusTerminal}>
+            {CONSOLE_LABELS[view]}
+          </TabsTrigger>
+        )}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <TabsContent value="overview">

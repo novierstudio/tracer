@@ -166,7 +166,7 @@ function Components() {
       </Section>
       <Section title="Overlays">
         <Row>
-          <Tooltip label="Toggle inspector" shortcut="]">
+          <Tooltip label="Toggle bottom panel" shortcut="`">
             <Button>Tooltip</Button>
           </Tooltip>
           <DropdownMenu>

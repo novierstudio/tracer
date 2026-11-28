@@ -31,7 +31,7 @@ import type { Hostname } from './values';
 
 export const HISTORY_LIMIT = 200;
 
-/** What is selected on the canvas. The inspector shows it. */
+/** What is selected on the canvas. */
 export type Selection = { devices: DeviceId[]; links: LinkId[]; annotations: AnnotationId[] };
 
 export type EditorState = {

@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
 import type { Command } from '@/features/command/registry';
-import { openDeviceConsole } from '@/features/inspector/requests';
+import { openDeviceConsole } from '@/features/inspector/windows';
 import {
   ANNOTATION_COLORS,
   SHAPES,

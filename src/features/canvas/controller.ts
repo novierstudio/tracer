@@ -84,6 +84,10 @@ export function isCanvasTarget(target: EventTarget | null): boolean {
   return target instanceof Node && !!mounted?.element.contains(target);
 }
 
+export function focusCanvas() {
+  mounted?.element.focus({ preventScroll: true });
+}
+
 const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
 
 // Keeps fitted devices, and the labels under them, clear of the tool bar above and of the

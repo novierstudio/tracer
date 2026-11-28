@@ -6,7 +6,6 @@ export type ShortcutId =
   | 'saveAs'
   | 'open'
   | 'togglePalette'
-  | 'toggleInspector'
   | 'toggleBottom'
   | 'focusMode'
   | 'toggleMode'
@@ -24,6 +23,7 @@ export type ShortcutId =
   | 'duplicate'
   | 'nudge'
   | 'rename'
+  | 'openConfig'
   | 'addRouter'
   | 'addSwitch'
   | 'addPc'
@@ -48,8 +48,9 @@ type Shortcut = {
 };
 
 // One table drives key handling, tooltips and the cheat sheet. ⌘K, F, ⌘Enter, ?, V, C, N, R/S/P,
-// ⌘C/⌘V/⌘D and Delete come from the UI/UX doc; the doc names no per-panel keys, so [ ] and ` follow
-// common editor conventions, as do ⌘X, F2 and the arrow keys. Fit is 1 or Shift+1 (`!` on US
+// ⌘C/⌘V/⌘D and Delete come from the UI/UX doc; the doc names no per-panel keys, so [ and ` follow
+// common editor conventions, as do ⌘X, F2 and the arrow keys. Enter opens a config window, as it
+// opens a file in a file manager. Fit is 1 or Shift+1 (`!` on US
 // keyboards), and 0 as the doc has it. Clipboard keys are canvas-only, so text elsewhere still copies.
 // T (text), B (box) and O (ellipse) follow drawing tools such as Excalidraw; R is Add router.
 export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
@@ -60,7 +61,6 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
   saveAs: { key: 's', mod: true, shift: true, inTextFields: true, label: 'Save lab as' },
   open: { key: 'o', mod: true, inTextFields: true, label: 'Open lab' },
   togglePalette: { key: '[', label: 'Toggle device palette' },
-  toggleInspector: { key: ']', label: 'Toggle inspector' },
   toggleBottom: { key: '`', label: 'Toggle bottom panel' },
   focusMode: { key: 'f', label: 'Focus mode' },
   toggleMode: { key: 'Enter', mod: true, label: 'Switch Realtime / Simulation' },
@@ -84,6 +84,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
     label: 'Nudge selection (hold Shift to move further)',
   },
   rename: { key: 'F2', canvasOnly: true, label: 'Rename device' },
+  openConfig: { key: 'Enter', canvasOnly: true, label: 'Open config window' },
   addRouter: { key: 'r', label: 'Add router at pointer' },
   addSwitch: { key: 's', label: 'Add switch at pointer' },
   addPc: { key: 'p', label: 'Add PC at pointer' },
