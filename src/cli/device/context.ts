@@ -3,6 +3,8 @@ import type { Device, Ipv4Address, RemoteProtocol } from '../../model';
 import type { EngineQueryKind, EngineStream, Render } from './query';
 
 export type IosDevice = Extract<Device, { kind: 'router' | 'switch' }>;
+/** A device with a CLI: a router or switch runs IOS, an ASA its own command set. */
+export type CliDevice = Extract<Device, { kind: 'router' | 'switch' | 'firewall' }>;
 export type RouterDevice = Extract<Device, { kind: 'router' }>;
 export type SwitchDevice = Extract<Device, { kind: 'switch' }>;
 

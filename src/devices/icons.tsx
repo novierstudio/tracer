@@ -285,6 +285,44 @@ const GLYPHS: Record<DeviceIconName, ReactNode> = {
       <path d="M14 21.5h3l2-4 3 8 2-4h3" stroke={ACCENT} />
     </>
   ),
+  // A brick wall: a firewall.
+  firewall: (
+    <>
+      <rect x="9" y="12" width="30" height="24" rx="3" />
+      <path d="M9 20h30M9 28h30M19 12v8M29 20v8M19 28v8" />
+      <circle cx="34" cy="16" r="1.5" fill={ACCENT} stroke="none" />
+    </>
+  ),
+  cloud: (
+    <path
+      d="M15 34a7 7 0 0 1-1-13.9 10 10 0 0 1 19.3-2.4A8.2 8.2 0 0 1 34 34Z"
+      fill={ACCENT}
+      fillOpacity="0.16"
+    />
+  ),
+  // A modem on a phone line.
+  'dsl-modem': (
+    <>
+      <rect x="9" y="22" width="30" height="12" rx="3" />
+      <path d="M15 28h2M20 28h2M25 28h2" />
+      <path d="M33 22v-6a3 3 0 0 1 3-3" stroke={ACCENT} />
+    </>
+  ),
+  // One coaxial line in, two out.
+  'coaxial-splitter': (
+    <>
+      <path d="M8 24h12m0 0 12-9h8M20 24l12 9h8" />
+      <circle cx="20" cy="24" r="3" fill={ACCENT} stroke="none" />
+    </>
+  ),
+  // A modem on a coaxial cable.
+  'cable-modem': (
+    <>
+      <rect x="15" y="10" width="18" height="28" rx="3" />
+      <path d="M20 16h8M20 21h8" />
+      <circle cx="24" cy="31" r="3" stroke={ACCENT} />
+    </>
+  ),
 };
 
 type DeviceIconProps = Omit<SVGProps<SVGSVGElement>, 'name'> & { name: DeviceIconName };

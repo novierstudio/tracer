@@ -6,6 +6,7 @@ import type {
   LabSettings,
   Link,
   LinkId,
+  PortId,
   Topology,
   WirelessProfile,
 } from '@/model';
@@ -191,6 +192,18 @@ export function createEngine({
     }
   }
 
+  /** What goes on the wire for a frame the device sends: each module's encapsulation in turn. */
+  function encapsulated(id: DeviceId, port: PortId, frame: Frame): readonly Frame[] {
+    let frames: readonly Frame[] = [frame];
+    for (const slot of running.get(id) ?? []) {
+      const { module, ctx } = slot;
+      // A module still booting has no state to frame with.
+      if (!module.encapsulate || ctx.state === undefined) continue;
+      frames = frames.flatMap((each) => module.encapsulate!(ctx, port, each));
+    }
+    return frames;
+  }
+
   function createSlot(id: DeviceId, module: SimModule): Slot {
     const slot: Slot = {
       module,
@@ -220,7 +233,9 @@ export function createEngine({
           }
           return undefined;
         },
-        send: (port, frame) => send({ device: id, port }, frame),
+        send: (port, frame) => {
+          for (const framed of encapsulated(id, port, frame)) send({ device: id, port }, framed);
+        },
         setTimer: (key, delay) => {
           const pending = slot.timers.get(key);
           if (pending) queue.cancel(pending);
@@ -492,11 +507,11 @@ export function createEngine({
           ...(delivered && { sent }),
         });
         if (!delivered) return;
+        const slots = running.get(to.device) ?? [];
+        if (!slots.every((slot) => slot.module.admits?.(slot.ctx, to.port, frame) ?? true)) return;
         handling = sent;
         relaying = { frame, from };
-        for (const slot of running.get(to.device) ?? []) {
-          slot.module.onFrame?.(slot.ctx, to.port, frame);
-        }
+        for (const slot of slots) slot.module.onFrame?.(slot.ctx, to.port, frame);
         handling = undefined;
         relaying = undefined;
         return;

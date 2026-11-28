@@ -8,6 +8,7 @@ import {
   DEFAULT_RADIO,
   HOME_GATEWAY_MODEL,
   type IotConfig,
+  factoryAsaConfig,
   consolePortOf,
   createIdSource,
   emptyTopology,
@@ -40,7 +41,7 @@ import {
   type SwitchInterface,
   type Topology,
 } from '@/model';
-import { applyLines, type IosDevice } from '@/cli';
+import { applyAsaLines, applyLines, withBlankAsaConfig, type IosDevice } from '@/cli';
 import { findDeviceModel, findDeviceModelByName, type DeviceModelId } from '@/devices/catalog';
 import { inferModules, storedModules } from '@/devices/modules';
 import { decryptPkt, type DecryptError } from './codec';
@@ -146,6 +147,14 @@ const DEVICE_KINDS = new Map<string, KindRule>([
   ['IpPhone', { kind: 'ipPhone', approximated: false, model: 'ip-phone-7960' }],
   ['HomeVoip', { kind: 'ipPhone', approximated: false, model: 'home-voip' }],
   ['AnalogPhone', { kind: 'analogPhone', approximated: false, model: 'analog-phone' }],
+  // An ASA's model says which: a 5506-X, or else a 5505. Its running-config replays on Tracer's
+  // ASA command set.
+  ['ASA', { kind: 'firewall', approximated: false, model: 'asa-5505' }],
+  // The cloud's Frame Relay and DSL or cable settings are not read: it ships empty.
+  ['Cloud', { kind: 'cloud', approximated: true, model: 'cloud-pt' }],
+  ['DslModem', { kind: 'modem', approximated: false, model: 'dsl-modem-pt' }],
+  ['CableModem', { kind: 'modem', approximated: false, model: 'cable-modem-pt' }],
+  ['CoAxialSplitter', { kind: 'splitter', approximated: false, model: 'coaxial-splitter-pt' }],
 ]);
 
 /**
@@ -199,6 +208,11 @@ function kindRule(pt: PtDevice): KindRule | undefined {
   return model ? { kind: model.kind, approximated: true, model: named } : typeRule(pt.type);
 }
 
+/** The model a device maps to when PT's model name is not a catalog name: the rule's, but a
+ * 5506-X for an ASA whose model says so. */
+const modelOf = (pt: PtDevice, rule: KindRule): DeviceModelId | undefined =>
+  rule.kind === 'firewall' && /5506/.test(pt.model) ? 'asa-5506-x' : rule.model;
+
 const KIND_LABEL: Record<DeviceKind, string> = {
   router: 'Router',
   switch: 'Switch',
@@ -214,6 +228,10 @@ const KIND_LABEL: Record<DeviceKind, string> = {
   ipPhone: 'IP phone',
   analogPhone: 'Analog phone',
   sniffer: 'Sniffer',
+  firewall: 'Firewall',
+  cloud: 'Cloud',
+  modem: 'Modem',
+  splitter: 'Coaxial splitter',
 };
 
 // The interface name prefix of each PORT/TYPE.
@@ -248,6 +266,7 @@ const CABLES = new Map<string, Cable>([
   ['eRollOver', 'console'],
   ['eConsole', 'console'],
   ['ePhone', 'phone'],
+  ['eCoaxial', 'coaxial'],
 ]);
 
 /** How Packet Tracer names the management ports a console cable plugs into. */
@@ -364,8 +383,7 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
 
   const named = findDeviceModelByName(pt.model);
   const catalog =
-    (named?.kind === kind ? named : undefined) ??
-    (rule.model ? findDeviceModel(rule.model) : undefined);
+    (named?.kind === kind ? named : undefined) ?? findDeviceModel(modelOf(pt, rule) ?? '');
   // A device other than a router or switch takes its catalog model's ports in order.
   const model = kind === 'router' || kind === 'switch' ? undefined : catalog;
   const listed = model
@@ -426,6 +444,16 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       entries.push({ kind: 'config-kept', device: id, lines: replayed.unknownLines });
     }
     return { ...device, config: { ...replayed, hostname } };
+  };
+
+  // An ASA's running-config replays on Tracer's ASA command set, from a blank config.
+  const replayAsa = (device: Extract<Device, { kind: 'firewall' }>) => {
+    if (lines.length === 0) return device;
+    const config = applyAsaLines(withBlankAsaConfig(device), lines);
+    if (config.unknownLines.length > 0) {
+      entries.push({ kind: 'config-kept', device: id, lines: config.unknownLines });
+    }
+    return { ...device, config: { ...config, hostname } };
   };
 
   let device: Device;
@@ -497,6 +525,12 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
     case 'centralOffice':
       device = { ...fields, kind, config: { ...DEFAULT_CENTRAL_OFFICE, hostname } };
       break;
+    case 'firewall':
+      device = replayAsa({ ...fields, kind, config: factoryAsaConfig(hostname, fields.ports) });
+      break;
+    case 'cloud':
+      device = { ...fields, kind, config: { hostname, frameRelay: [], bridges: [] } };
+      break;
     case 'ipPhone':
       device = {
         ...fields,
@@ -506,6 +540,8 @@ function mapDevice(pt: PtDevice, rule: KindRule, position: Point, ctx: Context):
       break;
     case 'analogPhone':
     case 'sniffer':
+    case 'modem':
+    case 'splitter':
       device = { ...fields, kind, config: { hostname } };
       break;
     default: {

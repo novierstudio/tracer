@@ -34,11 +34,11 @@ export type Point = z.infer<typeof Point>;
  * and `Phone`.
  */
 const PORT_NAMES = {
-  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet\d*|Internet|Backbone|Coaxial\d+|Switch|PC`,
-  gigabitEthernet: String.raw`GigabitEthernet\d+(?:/\d+)*`,
+  fastEthernet: String.raw`FastEthernet\d+(?:/\d+)*|Port\d+|Ethernet(?:\d+(?:/\d+)*)?|Internet|Backbone|Coaxial\d+|Switch|PC`,
+  gigabitEthernet: String.raw`GigabitEthernet\d+(?:/\d+)*|Management\d+(?:/\d+)*`,
   serial: String.raw`Serial\d+(?:/\d+)*`,
   wireless: String.raw`Wireless\d*|Port\d+|Dot11Radio\d+|Cell\d+`,
-  phone: String.raw`Phone\d*`,
+  phone: String.raw`Phone\d*|Modem\d+|Port\d+`,
 } as const;
 
 const PORT_NAME_PATTERNS = Object.fromEntries(
@@ -134,7 +134,10 @@ export const Port = z.discriminatedUnion('kind', [
     /** A 3G/4G radio, a phone's or a cell tower's, in place of Wi-Fi. */
     cellular: z.literal(true).optional(),
   }),
-  /** An RJ-11 jack for an analog phone line. It takes a phone cable and carries no frames. */
+  /**
+   * An RJ-11 jack for a phone line: an analog phone's, or a DSL modem's line to a Cloud-PT's
+   * Modem port. It takes a phone cable. Voice crosses it as calls; DSL carries Ethernet frames.
+   */
   z.object({ kind: z.literal('phone'), id: PortId }),
 ]);
 export type Port = z.infer<typeof Port>;
@@ -265,6 +268,23 @@ const hsrpInterfaceFields = {
   standby: z.record(HsrpGroupNumber, HsrpGroup).optional(),
 };
 
+/** A DLCI: the number a Frame Relay frame names its virtual circuit by, 16 to 1007. */
+export const Dlci = z.int().min(16).max(1007);
+export type Dlci = z.infer<typeof Dlci>;
+
+/** `frame-relay map ip <address> <dlci> [broadcast]`: the circuit a neighbour is reached over. */
+export const FrameRelayMap = z.object({
+  address: Ipv4Address,
+  dlci: Dlci,
+  /** `broadcast`: multicasts, such as routing protocol hellos, go over the circuit too. */
+  broadcast: z.literal(true).optional(),
+});
+export type FrameRelayMap = z.infer<typeof FrameRelayMap>;
+
+/** `encapsulation frame-relay` on a serial port, with its maps in the order entered. */
+export const FrameRelayConfig = z.object({ maps: z.array(FrameRelayMap) });
+export type FrameRelayConfig = z.infer<typeof FrameRelayConfig>;
+
 export const RoutedInterface = z.object({
   ...interfaceFields,
   ...ipv6InterfaceFields,
@@ -275,6 +295,8 @@ export const RoutedInterface = z.object({
   ipv4: Ipv4Cidr.optional(),
   /** Bit/s a serial port clocks when its end of the cable is DCE. */
   clockRate: z.int().positive().optional(),
+  /** `encapsulation frame-relay` on a serial port. Absent means HDLC. */
+  frameRelay: FrameRelayConfig.optional(),
   helperAddresses,
 });
 export type RoutedInterface = z.infer<typeof RoutedInterface>;
@@ -1327,6 +1349,138 @@ export type AnalogPhoneConfig = z.infer<typeof AnalogPhoneConfig>;
 export const SnifferConfig = z.object({ hostname: Hostname });
 export type SnifferConfig = z.infer<typeof SnifferConfig>;
 
+/** `nameif`: the name an ASA's policies call an interface by, such as `inside`. */
+export const AsaNameif = z.string().regex(/^[A-Za-z][\w.-]{0,47}$/, 'Invalid interface name');
+export type AsaNameif = z.infer<typeof AsaNameif>;
+
+/** `security-level`: 0 trusts least, 100 most. Traffic flows from higher to lower by default. */
+export const SecurityLevel = z.int().min(0).max(100);
+
+/**
+ * One of an ASA's interfaces: a routed port of a 5506-X, its Management port, or a 5505's VLAN
+ * interface, which takes the policy settings; or a 5505's switch port, which takes `accessVlan`.
+ */
+export const AsaInterface = z.object({
+  shutdown: z.boolean(),
+  nameif: AsaNameif.optional(),
+  securityLevel: SecurityLevel.optional(),
+  ipv4: Ipv4Cidr.optional(),
+  /** `switchport access vlan` on a 5505's switch port. Absent means VLAN 1. */
+  accessVlan: VlanId.optional(),
+});
+export type AsaInterface = z.infer<typeof AsaInterface>;
+
+/** `route <nameif> <network> <mask> <gateway> [distance]`. */
+export const AsaRoute = z.object({
+  nameif: AsaNameif,
+  prefix: Ipv4Cidr,
+  nextHop: Ipv4Address,
+  /** Absent means 1. */
+  distance: z.int().min(1).max(255).optional(),
+});
+export type AsaRoute = z.infer<typeof AsaRoute>;
+
+export const AsaObjectName = z.string().regex(/^\S{1,64}$/, 'Invalid object name');
+export type AsaObjectName = z.infer<typeof AsaObjectName>;
+
+/** `object network`: the address it names, and the NAT it does for that address. */
+export const AsaNetworkObject = z.object({
+  address: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('host'), address: Ipv4Address }),
+      z.object({ kind: z.literal('subnet'), network: Ipv4Cidr }),
+    ])
+    .optional(),
+  /** `nat (<real>,<mapped>) dynamic interface` or `nat (<real>,<mapped>) static <address>`. */
+  nat: z
+    .object({
+      real: AsaNameif,
+      mapped: AsaNameif,
+      to: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('dynamic-interface') }),
+        z.object({ kind: z.literal('static'), address: Ipv4Address }),
+      ]),
+    })
+    .optional(),
+});
+export type AsaNetworkObject = z.infer<typeof AsaNetworkObject>;
+
+/** `access-group <acl> in|out interface <nameif>`. */
+export const AsaAccessGroup = z.object({
+  acl: AclName,
+  direction: z.enum(['in', 'out']),
+  nameif: AsaNameif,
+});
+export type AsaAccessGroup = z.infer<typeof AsaAccessGroup>;
+
+/** The ASA's DHCP server: `dhcpd address`, `dhcpd dns` and `dhcpd enable`. */
+export const AsaDhcpd = z.object({
+  /** `dhcpd address <first>-<last> <nameif>`, by interface. */
+  pools: z.record(AsaNameif, z.object({ first: Ipv4Address, last: Ipv4Address })),
+  dns: z.array(Ipv4Address).max(2),
+  /** `dhcpd enable <nameif>`, in the order entered. */
+  enabled: z.array(AsaNameif),
+});
+export type AsaDhcpd = z.infer<typeof AsaDhcpd>;
+
+/** `class-map <name>` with its `match` line. */
+export const AsaClassMap = z.object({
+  match: z.enum(['default-inspection-traffic', 'any']).optional(),
+});
+export type AsaClassMap = z.infer<typeof AsaClassMap>;
+
+/** `policy-map <name>`: its `class` sections in order, each with the protocols it inspects. */
+export const AsaPolicyMap = z.object({
+  classes: z.array(z.object({ className: z.string().min(1), inspect: z.array(z.string()) })),
+});
+export type AsaPolicyMap = z.infer<typeof AsaPolicyMap>;
+
+/** An ASA's configuration, as its CLI sets it. */
+export const AsaConfig = z.object({
+  hostname: Hostname,
+  /** The hash `enable password` stores, as `show running-config` prints it. Absent means none. */
+  enablePassword: z.string().optional(),
+  /** Every port, and a 5505's VLAN interfaces, by name. */
+  interfaces: z.record(InterfaceId, AsaInterface),
+  routes: z.array(AsaRoute),
+  objects: z.record(AsaObjectName, AsaNetworkObject),
+  accessLists: z.record(AclName, AccessList),
+  accessGroups: z.array(AsaAccessGroup),
+  dhcpd: AsaDhcpd,
+  classMaps: z.record(z.string(), AsaClassMap),
+  policyMaps: z.record(z.string(), AsaPolicyMap),
+  /** `service-policy <policy-map> global`. */
+  servicePolicy: z.string().optional(),
+  /** The saved config, as `write memory` stores it. Absent until the first save. */
+  startupConfig: z.array(z.string()).optional(),
+  unknownLines: z.array(z.string()),
+});
+export type AsaConfig = z.infer<typeof AsaConfig>;
+
+/** One end of a Frame Relay circuit through the cloud: a serial port and the DLCI it uses there. */
+export const FrameRelayEnd = z.object({ port: PortId, dlci: Dlci });
+export type FrameRelayEnd = z.infer<typeof FrameRelayEnd>;
+
+/**
+ * Packet Tracer's Cloud-PT: a WAN to stand in for a provider. It switches Frame Relay circuits
+ * between its serial ports, and bridges each DSL or cable modem's line to an Ethernet port.
+ */
+export const CloudConfig = z.object({
+  hostname: Hostname,
+  /** Frames that reach `a.port` on `a.dlci` leave by `b.port` on `b.dlci`, and the other way. */
+  frameRelay: z.array(z.object({ a: FrameRelayEnd, b: FrameRelayEnd })),
+  /** Each modem or coaxial port, `from`, and the Ethernet port, `to`, its frames go on to. */
+  bridges: z.array(z.object({ from: PortId, to: PortId })),
+});
+export type CloudConfig = z.infer<typeof CloudConfig>;
+
+/**
+ * A DSL or cable modem bridges its line to its Ethernet port, and a coaxial splitter passes what
+ * one coaxial port hears to the others. Neither has anything else to set.
+ */
+export const ModemConfig = z.object({ hostname: Hostname });
+export type ModemConfig = z.infer<typeof ModemConfig>;
+
 const deviceFields = {
   id: DeviceId,
   model: z.string().min(1),
@@ -1355,6 +1509,10 @@ const DeviceShape = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ipPhone'), ...deviceFields, config: IpPhoneConfig }),
   z.object({ kind: z.literal('analogPhone'), ...deviceFields, config: AnalogPhoneConfig }),
   z.object({ kind: z.literal('sniffer'), ...deviceFields, config: SnifferConfig }),
+  z.object({ kind: z.literal('firewall'), ...deviceFields, config: AsaConfig }),
+  z.object({ kind: z.literal('cloud'), ...deviceFields, config: CloudConfig }),
+  z.object({ kind: z.literal('modem'), ...deviceFields, config: ModemConfig }),
+  z.object({ kind: z.literal('splitter'), ...deviceFields, config: ModemConfig }),
 ]);
 export type Device = z.infer<typeof DeviceShape>;
 export type DeviceKind = Device['kind'];
@@ -1556,6 +1714,17 @@ export function findDeviceProblem(device: Device): TopologyError | undefined {
     }
   }
 
+  if (device.kind === 'firewall') {
+    const missing = device.ports.filter((port) => !(port.id in device.config.interfaces));
+    if (missing.length > 0) {
+      return {
+        kind: 'interfaces-mismatch',
+        device: device.id,
+        missing: missing.map((port) => port.id),
+        extra: [],
+      };
+    }
+  }
   if (device.kind === 'router' || device.kind === 'switch') {
     const interfaces = device.config.interfaces;
     const missing = device.ports.filter((port) => !(port.id in interfaces)).map((port) => port.id);

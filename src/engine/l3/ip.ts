@@ -44,6 +44,7 @@ import { onTcpSegment, onTcpTimer } from './tcpStack';
 import { onTftpTimer } from './tftp';
 import { finishTrace, onTraceAnswer } from './traceroute';
 import { emptyTransport } from './transport';
+import { asaPolicy } from '../security/policy';
 import { deliverUdp } from './udp';
 
 function onProbeAnswer(ctx: IpContext, probe: Probe, answer: EchoAnswer) {
@@ -129,6 +130,10 @@ function filtered(
  * inside, routing, NAT from inside to outside, then the exit interface's outbound access list.
  */
 function receive(ctx: IpContext, arrived: Ipv4Packet, arrival: IpInterface) {
+  if (ctx.device.kind === 'firewall') {
+    receiveOnAsa(ctx, ctx.device, arrived, arrival);
+    return;
+  }
   if (filtered(ctx, arrival, 'in', arrived)) return;
   const packet = natIn(ctx, arrived, arrival);
   const { interfaces, routes } = routesOf(ctx);
@@ -163,6 +168,43 @@ function receive(ctx: IpContext, arrived: Ipv4Packet, arrival: IpInterface) {
 }
 
 /**
+ * A packet through an ASA, as ASA 9.x takes it: NAT back to the real address for a reply to a
+ * translated flow, routing, the security policy (see `asaPolicy`), then NAT on the way out. The
+ * ASA answers for its own addresses only on the interface a packet arrives on, does not count
+ * itself as a hop (it leaves the TTL alone) and drops what it will not pass without telling the
+ * sender, as it does with no `icmp unreachable` configured.
+ */
+function receiveOnAsa(
+  ctx: IpContext,
+  device: Extract<IpContext['device'], { kind: 'firewall' }>,
+  arrived: Ipv4Packet,
+  arrival: IpInterface,
+) {
+  // A ping to the interface's own address is for the ASA, whatever PAT has lent out.
+  const echo = arrived.payload.kind === 'icmp' && arrived.payload.type === 'echo-request';
+  const packet =
+    echo && arrived.dst === arrival.cidr.address ? arrived : natIn(ctx, arrived, arrival);
+  const { interfaces, routes } = routesOf(ctx);
+  if (packet.dst === LIMITED_BROADCAST || packet.dst === arrival.cidr.address) {
+    deliver(ctx, packet, arrival);
+    return;
+  }
+  if (ownsAddress(interfaces, packet.dst) || isMulticast(packet.dst)) return;
+  const hop = nextHop(routes, interfaces, packet.dst);
+  if (!hop) {
+    ctx.note(`Dropped a packet for ${packet.dst} from ${packet.src}: no route`);
+    return;
+  }
+  const verdict = asaPolicy(ctx, device, packet, arrival, hop.interface);
+  if (verdict) {
+    ctx.note(`Denied a packet for ${packet.dst} from ${packet.src}: ${verdict.reason}`);
+    return;
+  }
+  const forwarded = natOut(ctx, packet, arrival, hop.interface);
+  if (forwarded) transmit(ctx, hop, forwarded);
+}
+
+/**
  * IPv4 on a router or an end host: ARP, forwarding, ICMP, ping and traceroute in one module, since
  * every part reads the same ARP cache and the module boundary keeps state private. So do UDP and
  * DHCP: a host's DHCP lease is its address, and a router's DHCP server answers on its interfaces.
@@ -191,6 +233,7 @@ export const ipModule: SimModule<IpState> = {
       transport: emptyTransport(),
       aclHits: new Map(),
       nat: emptyNatTable(),
+      conns: [],
       apps: emptyApps(),
     };
   },

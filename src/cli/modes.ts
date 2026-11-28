@@ -28,7 +28,19 @@ export type Mode =
   /** `ephone-dn N`. */
   | { readonly kind: 'ephone-dn-config'; readonly tag: number }
   /** `ephone N`. */
-  | { readonly kind: 'ephone-config'; readonly tag: number };
+  | { readonly kind: 'ephone-config'; readonly tag: number }
+  /** ASA `object network NAME`. */
+  | { readonly kind: 'object-network-config'; readonly name: string }
+  /** ASA `class-map NAME`. */
+  | { readonly kind: 'class-map-config'; readonly name: string }
+  /** ASA `policy-map NAME`. */
+  | { readonly kind: 'policy-map-config'; readonly name: string }
+  /** ASA `class NAME` inside `policy-map POLICY`. */
+  | {
+      readonly kind: 'policy-map-class-config';
+      readonly policy: string;
+      readonly className: string;
+    };
 
 export type ModeKind = Mode['kind'];
 export type ModeOf<K extends ModeKind> = Extract<Mode, { kind: K }>;
@@ -41,7 +53,7 @@ export const RIP_CONFIG: ModeOf<'rip-config'> = { kind: 'rip-config' };
 interface ModeSpec<K extends ModeKind> {
   readonly suffix: (mode: ModeOf<K>) => string;
   /** Where `exit` leaves to. `exit` from an EXEC mode logs out, which starts a new user EXEC session. */
-  readonly exit: Mode;
+  readonly exit: Mode | ((mode: ModeOf<K>) => Mode);
   /** Config modes accept `do`, and `end` or Ctrl+Z return them to privileged EXEC. */
   readonly config: boolean;
 }
@@ -67,6 +79,18 @@ const MODES: { readonly [K in ModeKind]: ModeSpec<K> } = {
   'telephony-config': { suffix: () => '(config-telephony)#', exit: GLOBAL_CONFIG, config: true },
   'ephone-dn-config': { suffix: () => '(config-ephone-dn)#', exit: GLOBAL_CONFIG, config: true },
   'ephone-config': { suffix: () => '(config-ephone)#', exit: GLOBAL_CONFIG, config: true },
+  'object-network-config': {
+    suffix: () => '(config-network-object)#',
+    exit: GLOBAL_CONFIG,
+    config: true,
+  },
+  'class-map-config': { suffix: () => '(config-cmap)#', exit: GLOBAL_CONFIG, config: true },
+  'policy-map-config': { suffix: () => '(config-pmap)#', exit: GLOBAL_CONFIG, config: true },
+  'policy-map-class-config': {
+    suffix: () => '(config-pmap-c)#',
+    exit: (mode) => ({ kind: 'policy-map-config', name: mode.policy }),
+    config: true,
+  },
 };
 
 export function prompt(hostname: string, mode: Mode): string {
@@ -79,7 +103,8 @@ export function isConfigMode(mode: Mode): boolean {
 }
 
 export function exitMode(mode: Mode): Mode {
-  return MODES[mode.kind].exit;
+  const { exit } = MODES[mode.kind] as ModeSpec<ModeKind>;
+  return typeof exit === 'function' ? (exit as (mode: Mode) => Mode)(mode) : exit;
 }
 
 /** The mode after `end` or Ctrl+Z. */

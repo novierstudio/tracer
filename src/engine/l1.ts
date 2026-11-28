@@ -7,6 +7,7 @@ function adminUp(device: Device, port: PortId): boolean {
   switch (device.kind) {
     case 'router':
     case 'switch':
+    case 'firewall':
       return device.config.interfaces[port]?.shutdown === false;
     case 'pc':
     case 'server':
@@ -20,6 +21,9 @@ function adminUp(device: Device, port: PortId): boolean {
     case 'ipPhone':
     case 'analogPhone':
     case 'sniffer':
+    case 'cloud':
+    case 'modem':
+    case 'splitter':
       return true;
     default: {
       const exhaustive: never = device;

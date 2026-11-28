@@ -214,9 +214,9 @@ const MEDIUM_DEFAULT_CABLE: Record<Medium, Cable> = {
   coaxial: 'coaxial',
   serial: 'serial',
   console: 'console',
+  phone: 'phone',
   // No cable fits a radio; one that tries reads as a copper cable that does not fit.
   wireless: 'straight',
-  phone: 'phone',
 };
 
 const MEDIUM_CABLE: Record<Medium, string> = {
@@ -225,8 +225,8 @@ const MEDIUM_CABLE: Record<Medium, string> = {
   coaxial: 'a coaxial',
   serial: 'a serial',
   console: 'a console',
-  wireless: 'no',
   phone: 'a phone',
+  wireless: 'no',
 };
 
 /** The medium of the port at `endpoint`, or of its kind when the port is gone. */

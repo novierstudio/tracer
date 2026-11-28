@@ -26,6 +26,7 @@ import { IotThingTab } from './IotThingTab';
 import { SnifferGui } from './SnifferGui';
 import { WirelessConfigTab } from './WirelessConfigTab';
 import { LapStatusTab, WlcConfigTab } from './WlcConfigTab';
+import { CloudConfigTab } from './CloudConfigTab';
 import { formatCidr } from './ipv4';
 import { DeviceTile, Facts, Mono, PeerButton, STATE_LABELS, Section, StateDot } from './parts';
 import {
@@ -67,6 +68,7 @@ function consoleView(device: Device): keyof typeof CONSOLE_LABELS | undefined {
   switch (device.kind) {
     case 'router':
     case 'switch':
+    case 'firewall':
       return 'cli';
     case 'pc':
       return device.config.iot ? undefined : 'desktop';
@@ -434,9 +436,40 @@ function ConfigTab({ device, rows }: { device: Device; rows: PortRow[] }) {
       </Section>
     );
   }
+  if (device.kind === 'splitter') {
+    return (
+      <Section title="Coaxial splitter">
+        <p className="text-xs text-fg-2">
+          A coaxial splitter has nothing to configure. What one coaxial port hears goes out of the
+          others, so several cable modems can share one line to a Cloud-PT.
+        </p>
+      </Section>
+    );
+  }
   if (device.kind === 'pc' && device.config.iot) {
     return <IotThingTab key={device.id} device={device} iot={device.config.iot} />;
   }
+  if (device.kind === 'modem') {
+    return (
+      <Section title="Modem">
+        <p className="text-xs text-fg-2">
+          A modem has nothing to configure. It bridges the Ethernet frames on Port 0 to its line on
+          Port 1, which runs to a Cloud-PT that hands them on to an Ethernet port.
+        </p>
+      </Section>
+    );
+  }
+  if (device.kind === 'firewall') {
+    return (
+      <Section title="Firewall">
+        <p className="text-xs text-fg-2">
+          An ASA is configured from its CLI tab: interfaces, nameif and security levels, routes,
+          object NAT, access lists, the DHCP server and ICMP inspection.
+        </p>
+      </Section>
+    );
+  }
+  if (device.kind === 'cloud') return <CloudConfigTab key={device.id} device={device} />;
   return (
     <>
       <Section title="IP configuration">

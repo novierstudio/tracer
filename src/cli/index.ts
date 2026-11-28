@@ -1,4 +1,5 @@
 export type {
+  CliDevice,
   IosDevice,
   Pending,
   RemoteRequest,
@@ -22,6 +23,8 @@ export {
   type VtyOpening,
 } from './device/session';
 export { CLOCK_RATES } from './device/commands';
+export { applyAsaLines, withBlankAsaConfig } from './asa/session';
+export { asaRunningConfig } from './asa/show';
 export {
   answerQuery,
   openStream,

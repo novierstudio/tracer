@@ -56,6 +56,10 @@ export const KIND_LABELS: Record<DeviceKind, { one: string; many: string }> = {
   ipPhone: { one: 'IP phone', many: 'IP phones' },
   analogPhone: { one: 'Analog phone', many: 'Analog phones' },
   sniffer: { one: 'Sniffer', many: 'Sniffers' },
+  firewall: { one: 'Firewall', many: 'Firewalls' },
+  cloud: { one: 'Cloud', many: 'Clouds' },
+  modem: { one: 'Modem', many: 'Modems' },
+  splitter: { one: 'Coaxial splitter', many: 'Coaxial splitters' },
 };
 
 /** Catalog name and icon, falling back to the kind for models the catalog does not know. */
@@ -197,6 +201,13 @@ export function portRows(topology: Topology, device: Device): PortRow[] {
         return { ...base, layer: 'plain', label: 'Phone line' };
       case 'sniffer':
         return { ...base, layer: 'plain', label: 'Captures' };
+      case 'firewall':
+        return { ...base, layer: 'plain', label: 'Firewall' };
+      case 'cloud':
+        return { ...base, layer: 'plain', label: port.kind === 'serial' ? 'Frame Relay' : 'WAN' };
+      case 'modem':
+      case 'splitter':
+        return { ...base, layer: 'plain', label: 'Bridged' };
       default: {
         const exhaustive: never = device;
         return exhaustive;

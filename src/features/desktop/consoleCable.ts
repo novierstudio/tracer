@@ -31,7 +31,10 @@ export function createConsoleCables(
       const { topology } = store.getState();
       const peer = consolePeer(topology, pc);
       const device = peer && topology.devices[peer.device];
-      if (!device || (device.kind !== 'router' && device.kind !== 'switch')) {
+      if (
+        !device ||
+        (device.kind !== 'router' && device.kind !== 'switch' && device.kind !== 'firewall')
+      ) {
         sessions.delete(pc);
         return { kind: 'no-cable' };
       }

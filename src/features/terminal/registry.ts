@@ -30,7 +30,9 @@ export function createConsoleRegistry(
       const open = ttys.get(id);
       if (open) return open;
       const device = store.getState().topology.devices[id];
-      if (device?.kind !== 'router' && device?.kind !== 'switch') return undefined;
+      if (device?.kind !== 'router' && device?.kind !== 'switch' && device?.kind !== 'firewall') {
+        return undefined;
+      }
       const { session, greeting } = openConsole(device);
       const stack = deviceStack({ store, engine, vty }, { id, session });
       const tty = createTty(stack.session, greeting);
@@ -73,6 +75,8 @@ function linkTo({ sim, ping, traceroute, openTerminal, tftp }: SimClient): SimLi
     ipv6Status: (device) => sim.ipv6Status(device),
     layer2Status: (device) => sim.layer2Status(device),
     standbyStatus: (device) => sim.standbyStatus(device),
+    frameRelayStatus: (device) => sim.frameRelayStatus(device),
+    firewallStatus: (device) => sim.firewallStatus(device),
     ntpStatus: (device) => sim.ntpStatus(device),
     cmeStatus: (device) => sim.cmeStatus(device),
     ping,

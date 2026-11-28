@@ -1,4 +1,5 @@
 import type { Ipv4Address, NatConfig, NatDynamic } from '@/model';
+import { asaIos } from '@/model/asa';
 import { homeRouterIos } from '@/model/wireless';
 import { ms, type SimDuration, type SimTime } from '../core/time';
 import { IP_PROTOCOL, type Ipv4Packet, type Ipv4Payload } from '../pdu';
@@ -56,6 +57,7 @@ const LAST_PORT = 65535;
 
 function natOf({ device }: IpContext): NatConfig | undefined {
   if (device.kind === 'router') return device.config.nat;
+  if (device.kind === 'firewall') return asaIos(device.config).nat;
   return device.kind === 'wirelessRouter' ? homeRouterIos(device.config).nat : undefined;
 }
 

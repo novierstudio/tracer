@@ -24,7 +24,11 @@ export const ARP_TIMEOUT: Record<DeviceKind, SimDuration> = {
   centralOffice: ms(4 * 60 * 60_000),
   lightweightAp: ms(4 * 60 * 60_000),
   wlc: ms(4 * 60 * 60_000),
-  // A hub, an access point and a cell tower run no IP.
+  // A hub, an access point, a cell tower, a cloud, a modem and a splitter run no IP.
+  firewall: ms(4 * 60 * 60_000),
+  cloud: ms(0),
+  modem: ms(0),
+  splitter: ms(0),
   hub: ms(0),
   accessPoint: ms(0),
   cellTower: ms(0),
@@ -142,9 +146,13 @@ function learn(
   }
 }
 
-/** IOS answers for an address it routes out another interface (`ip proxy-arp`, on by default). */
+/**
+ * IOS answers for an address it routes out another interface (`ip proxy-arp`, on by default). An
+ * ASA proxies only for its NAT addresses.
+ */
 function proxies(ctx: IpContext, iface: LanInterface, target: Ipv4Address): boolean {
-  if (!routesPackets(ctx.device) || inPrefix(iface.cidr, target)) return false;
+  if (!routesPackets(ctx.device) || ctx.device.kind === 'firewall') return false;
+  if (inPrefix(iface.cidr, target)) return false;
   const { interfaces, routes } = routesOf(ctx);
   const hop = nextHop(routes, interfaces, target);
   return hop !== undefined && hop.interface.name !== iface.name;

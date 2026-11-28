@@ -147,6 +147,17 @@ export interface SimModule<S = unknown> {
   broadcasts?(ctx: ModuleContext<S>): readonly WirelessProfile[] | undefined;
   /** The bundle the module has bundled the port into, if any. See `bundleOf`. */
   bundleOf?(ctx: ModuleContext<S>, port: PortId): string | undefined;
+  /**
+   * Frames the device sends out of `port` pass through this first, as a link's encapsulation
+   * frames them: it returns what goes on the wire instead, so one frame may become several, or
+   * none when it cannot be framed. Each module's answer feeds the next.
+   */
+  encapsulate?(ctx: ModuleContext<S>, port: PortId, frame: Frame): readonly Frame[];
+  /**
+   * Whether a frame that arrived on `port` reaches the device's modules. A frame any module
+   * refuses is dropped, as one in the wrong encapsulation is.
+   */
+  admits?(ctx: ModuleContext<S>, port: PortId, frame: Frame): boolean;
   /** Whether the module holds an up port back from forwarding `vlan`'s frames. See `forwards`. */
   holdsVlan?(ctx: ModuleContext<S>, port: PortId, vlan: VlanId): boolean;
   /**

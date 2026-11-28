@@ -54,7 +54,8 @@ const CABLES: Record<Cable, { name: string; explain: string }> = {
   },
   phone: {
     name: 'Phone',
-    explain: 'An RJ-11 line from an analog phone to a VoIP adapter. It carries voice, not packets.',
+    explain:
+      "An RJ-11 line: from an analog phone to a VoIP adapter, where it carries voice, or from a DSL modem to a Cloud-PT's Modem port, where it carries the modem's frames.",
   },
 };
 

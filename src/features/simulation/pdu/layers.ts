@@ -1,4 +1,4 @@
-import type { Frame } from '@/engine/frame';
+import type { Frame, LmiFrame } from '@/engine/frame';
 import {
   ALL_D_ROUTERS,
   ALL_SPF_ROUTERS,
@@ -109,6 +109,8 @@ export type LayerId =
   | 'dot1q'
   | 'llc'
   | 'hdlc'
+  | 'frame-relay'
+  | 'lmi'
   | 'arp'
   | 'ipv4'
   | 'icmp'
@@ -2451,7 +2453,11 @@ function ethernetLayers(wire: Wire, frame: EthernetFrame): Layer[] {
 
 // HDLC
 
-function hdlcLayers(wire: Wire, packet: HdlcFrame['payload']): Layer[] {
+/** A DLCI's two-byte Q.922 address, with the extended-address bit closing the second byte. */
+const q922 = (dlci: number) => [(dlci >> 4) << 2, ((dlci & 0xf) << 4) | 1];
+
+function hdlcLayers(wire: Wire, frame: HdlcFrame): Layer[] {
+  const { payload: packet, dlci } = frame;
   // Cisco HDLC names CDP by its SNAP protocol ID, and IP by its EtherType.
   const [code, name] =
     packet.kind === 'cdp'
@@ -2459,16 +2465,30 @@ function hdlcLayers(wire: Wire, packet: HdlcFrame['payload']): Layer[] {
       : [ETHER_TYPE[packet.kind], ETHER_TYPE_NAMES[packet.kind]];
   const flag = (id: string) =>
     wire.field(id, 'Flag', hex(0x7e, 2), 'Marks where an HDLC frame begins and ends.', [0x7e]);
+  const address =
+    dlci === undefined
+      ? [
+          wire.field(
+            'hdlc.address',
+            'Address',
+            `${hex(0x0f, 2)} (unicast)`,
+            'A serial link has one device at each end, so there is no MAC: Cisco HDLC just marks it unicast.',
+            [0x0f],
+          ),
+          wire.field('hdlc.control', 'Control', hex(0, 2), 'Unused by Cisco HDLC.', [0]),
+        ]
+      : [
+          wire.field(
+            'fr.dlci',
+            'DLCI',
+            String(dlci),
+            'The virtual circuit the frame travels on. The provider’s switches carry it to the far end by this number, and may change it on the way: each end has its own.',
+            q922(dlci),
+          ),
+        ];
   const fields = [
     flag('hdlc.open'),
-    wire.field(
-      'hdlc.address',
-      'Address',
-      `${hex(0x0f, 2)} (unicast)`,
-      'A serial link has one device at each end, so there is no MAC: Cisco HDLC just marks it unicast.',
-      [0x0f],
-    ),
-    wire.field('hdlc.control', 'Control', hex(0, 2), 'Unused by Cisco HDLC.', [0]),
+    ...address,
     wire.field(
       'hdlc.protocol',
       'Protocol',
@@ -2490,9 +2510,60 @@ function hdlcLayers(wire: Wire, packet: HdlcFrame['payload']): Layer[] {
     ),
     flag('hdlc.close'),
   );
+  const layer: Layer =
+    dlci === undefined
+      ? { id: 'hdlc', osi: 2, name: 'Cisco HDLC', summary: `Serial link, ${name} inside`, fields }
+      : {
+          id: 'frame-relay',
+          osi: 2,
+          name: 'Frame Relay',
+          summary: `DLCI ${dlci}, ${name} inside`,
+          fields,
+        };
+  return [layer, ...inner];
+}
+
+/** Cisco LMI runs on DLCI 1023. */
+const LMI_DLCI = 1023;
+
+/** A switch's LMI full status: a header, then one PVC status element per circuit. */
+function lmiLayers(wire: Wire, frame: LmiFrame): Layer[] {
+  const active = frame.pvcs.filter((pvc) => pvc.active).length;
+  const fields = [
+    wire.field(
+      'lmi.dlci',
+      'DLCI',
+      `${LMI_DLCI} (LMI)`,
+      'Cisco LMI talks on its own circuit, DLCI 1023, between the router and the provider’s switch.',
+      q922(LMI_DLCI),
+    ),
+    wire.field(
+      'lmi.type',
+      'Message',
+      `${hex(0x7d, 2)} (status)`,
+      'A full status: the switch lists every circuit it has for this port. It sends one on each keepalive, every 10 seconds.',
+      [0x7d],
+    ),
+    ...frame.pvcs.map((pvc) =>
+      wire.field(
+        `lmi.pvc.${pvc.dlci}`,
+        `DLCI ${pvc.dlci}`,
+        pvc.active ? 'active' : 'inactive',
+        pvc.active
+          ? 'The circuit reaches a far end whose link is up: the router can use it.'
+          : 'The circuit is configured, but its far end is down.',
+        [0x07, 0x03, ...q922(pvc.dlci), pvc.active ? 0x82 : 0x80],
+      ),
+    ),
+  ];
   return [
-    { id: 'hdlc', osi: 2, name: 'Cisco HDLC', summary: `Serial link, ${name} inside`, fields },
-    ...inner,
+    {
+      id: 'lmi',
+      osi: 2,
+      name: 'Frame Relay LMI',
+      summary: `Status, ${active} of ${frame.pvcs.length} circuits active`,
+      fields,
+    },
   ];
 }
 
@@ -2505,7 +2576,10 @@ export function dissect(frame: Frame): Dissection {
       layers = ethernetLayers(wire, frame);
       break;
     case 'hdlc':
-      layers = hdlcLayers(wire, frame.payload);
+      layers = hdlcLayers(wire, frame);
+      break;
+    case 'lmi':
+      layers = lmiLayers(wire, frame);
       break;
     case 'hello':
       layers = [

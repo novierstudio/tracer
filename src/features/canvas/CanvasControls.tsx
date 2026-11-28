@@ -79,7 +79,8 @@ const SWATCH: Record<Cable, string> = {
   coaxial: 'M1 5h18',
   serial: 'M1 5h6l2-4 2 8 2-4h6',
   console: 'M1 5h18',
-  phone: 'M1 5h18',
+  // A coiled cord, as a phone line has.
+  phone: 'M1 5h4c1-3 2-3 3 0s2 3 3 0 2-3 3 0h4',
 };
 
 /** A short sample of how each cable type is drawn on the canvas. */

@@ -1,5 +1,6 @@
 import { PortId, type DeviceKind, type DeviceSpec, type PortKind, type PortSpec } from '@/model';
 import { HUB_MODELS, ROUTER_MODELS, SWITCH_MODELS } from './models/routers-switches';
+import { SECURITY_WAN_MODELS } from './models/security-wan';
 import { modelPorts, subslots, type ModuleMap, type Slot } from './modules';
 import { WIRELESS_IOT_MODELS } from './models/wireless-iot';
 import { END_DEVICE_MODELS } from './models/end-devices';
@@ -78,7 +79,12 @@ export type DeviceIconName =
   | 'ip-phone'
   | 'voip-adapter'
   | 'analog-phone'
-  | 'sniffer';
+  | 'sniffer'
+  | 'firewall'
+  | 'cloud'
+  | 'dsl-modem'
+  | 'cable-modem'
+  | 'coaxial-splitter';
 
 /** The icon for a device whose model the catalog does not know, by its kind. */
 export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
@@ -96,6 +102,10 @@ export const KIND_ICONS: Record<DeviceKind, DeviceIconName> = {
   ipPhone: 'ip-phone',
   analogPhone: 'analog-phone',
   sniffer: 'sniffer',
+  firewall: 'firewall',
+  cloud: 'cloud',
+  modem: 'dsl-modem',
+  splitter: 'coaxial-splitter',
 };
 
 /** The apps a host's desktop can show, as Packet Tracer's Desktop tab lists them. */
@@ -254,6 +264,7 @@ export const DEVICE_MODELS = [
   },
   ...WIRELESS_IOT_MODELS,
   ...END_DEVICE_MODELS,
+  ...SECURITY_WAN_MODELS,
 ] as const satisfies readonly DeviceModel[];
 
 export type DeviceModelId = (typeof DEVICE_MODELS)[number]['id'];

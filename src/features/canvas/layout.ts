@@ -6,10 +6,14 @@ type LayoutEngine = (graph: ElkNode) => Promise<ElkNode>;
 
 // Links point down the network: routers on top, then switches, then the hosts.
 const TIER: Record<DeviceKind, number> = {
+  cloud: 0,
   router: 0,
   wirelessRouter: 0,
   centralOffice: 0,
   wlc: 1,
+  firewall: 0,
+  modem: 1,
+  splitter: 1,
   switch: 1,
   hub: 1,
   accessPoint: 1,

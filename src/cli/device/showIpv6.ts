@@ -104,7 +104,7 @@ function flags({ origin }: Ipv6AddressEntry, up: boolean): string {
 /** The router advertisement lines: sent on Ethernet, suppressed on serial, absent on a host. */
 function advertisementLines(entry: InterfaceEntry, routing: boolean): string[] {
   if (!routing) return [];
-  const ethernet = entry.port !== undefined && entry.port.kind !== 'serial';
+  const ethernet = entry.port !== undefined && 'mac' in entry.port;
   return [
     '  ND advertised reachable time is 0 (unspecified)',
     '  ND advertised retransmit interval is 0 (unspecified)',

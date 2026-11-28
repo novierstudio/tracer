@@ -1,4 +1,4 @@
-import type { Ipv4Address, Ipv4Cidr, MacAddress, PrefixLength, VlanId } from '@/model';
+import type { Dlci, Ipv4Address, Ipv4Cidr, MacAddress, PrefixLength, VlanId } from '@/model';
 import type { AppUdpPayload } from './apps';
 import type { DnsMessage } from './dns';
 import type { Ipv6Packet } from './pdu6';
@@ -445,9 +445,13 @@ export type HsrpMessage = {
   readonly identifier?: MacAddress;
 };
 
-/** A frame on a serial link. Cisco HDLC needs no addresses: the link has one peer. */
+/**
+ * A frame on a serial link. Cisco HDLC needs no addresses: the link has one peer. A Frame Relay
+ * frame is the same frame with the DLCI of the virtual circuit it travels on.
+ */
 export type HdlcFrame = {
   readonly kind: 'hdlc';
+  readonly dlci?: Dlci;
   readonly payload: Ipv4Packet | Ipv6Packet | CdpPacket;
 };
 

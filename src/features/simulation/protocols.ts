@@ -49,6 +49,7 @@ export type ProtocolId =
   | 'vtp'
   | 'hsrp'
   | 'hello'
+  | 'lmi'
   | 'tftp'
   | 'ntp'
   | 'syslog'
@@ -87,6 +88,8 @@ export const PROTOCOLS: Record<ProtocolId, { label: string; token: `--proto-${st
   // HSRP keeps a LAN's gateway up, so it shares the routing protocols' colour.
   hsrp: { label: 'HSRP', token: '--proto-routing' },
   hello: { label: 'Hello', token: '--proto-stp' },
+  // LMI keeps a Frame Relay link's circuits up, link-local as spanning tree is.
+  lmi: { label: 'LMI', token: '--proto-stp' },
   // The server services over UDP share DNS's colour, and those over TCP share TCP's.
   tftp: { label: 'TFTP', token: '--proto-dns' },
   ntp: { label: 'NTP', token: '--proto-dns' },
@@ -128,6 +131,8 @@ export function protocolOf(frame: Frame): ProtocolId {
   switch (frame.kind) {
     case 'hello':
       return 'hello';
+    case 'lmi':
+      return 'lmi';
     case 'hdlc':
       if (frame.payload.kind === 'cdp') return 'cdp';
       return frame.payload.kind === 'ipv6'
@@ -389,14 +394,21 @@ export function describeFrame({ frame, outcome }: Pick<FrameEvent, 'frame' | 'ou
     case 'hello':
       text = `Link test ${frame.seq}`;
       break;
-    case 'hdlc':
-      text =
+    case 'hdlc': {
+      const body =
         frame.payload.kind === 'cdp'
           ? describeEthernetPayload(frame.payload)
           : frame.payload.kind === 'ipv6'
             ? describeIpv6(frame.payload)
             : describePacket(frame.payload);
+      text = frame.dlci === undefined ? body : `${body} · DLCI ${frame.dlci}`;
       break;
+    }
+    case 'lmi': {
+      const circuits = frame.pvcs.map((pvc) => `${pvc.dlci} ${pvc.active ? 'active' : 'inactive'}`);
+      text = `LMI status${circuits.length > 0 ? `: ${circuits.join(', ')}` : ', no circuits'}`;
+      break;
+    }
     case 'ethernet': {
       const body = describeEthernetPayload(frame.payload);
       text = frame.tag ? `${body} · VLAN ${frame.tag.vlan}` : body;

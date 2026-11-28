@@ -4,7 +4,7 @@
  * imports it.
  */
 import { hasMac } from '@/model/cabling';
-import { applyLines, toConfigUpdate, type IosDevice } from '@/cli';
+import { applyAsaLines, applyLines, toConfigUpdate, type IosDevice } from '@/cli';
 import type { DeviceModelId } from '@/devices/catalog';
 import { createDevice } from '@/devices/create';
 import {
@@ -86,6 +86,18 @@ function labBuilder(id: string) {
         throw new Error(`${name}: ${JSON.stringify({ errors, unknown: config.unknownLines })}`);
       }
       topology = unwrap(updateConfig(topology, toConfigUpdate({ ...device, config } as IosDevice)));
+    },
+
+    /** An ASA, configured by typing `lines` in global config mode over its factory config. */
+    asa(name: string, model: DeviceModelId, x: number, y: number, lines: readonly string[]) {
+      add(name, model, x, y);
+      const device = topology.devices[deviceId(name)];
+      if (device?.kind !== 'firewall') throw new Error(`${name} is not an ASA`);
+      const config = applyAsaLines(device, lines);
+      if (config.unknownLines.length > 0) {
+        throw new Error(`${name}: ${JSON.stringify(config.unknownLines)}`);
+      }
+      topology = unwrap(updateConfig(topology, { device: device.id, kind: 'firewall', config }));
     },
 
     pc(
@@ -865,6 +877,84 @@ function patAcl() {
   return lab.topology;
 }
 
+const ASA_PAGE = `<!doctype html>
+<html>
+  <head><title>Outside</title></head>
+  <body>
+    <h1>You reached 198.51.100.10</h1>
+    <p>This server sees every inside PC as 209.165.200.226: the ASA's PAT tells them apart by port.</p>
+  </body>
+</html>
+`;
+
+function asaFirewall() {
+  const lab = labBuilder('asa-firewall');
+  lab.asa('ASA1', 'asa-5506-x', 424, 40, [
+    'interface GigabitEthernet1/1',
+    ' nameif outside',
+    ' security-level 0',
+    ' ip address 209.165.200.226 255.255.255.248',
+    ' no shutdown',
+    'interface GigabitEthernet1/2',
+    ' nameif inside',
+    ' security-level 100',
+    ' ip address 192.168.1.1 255.255.255.0',
+    ' no shutdown',
+    'route outside 0.0.0.0 0.0.0.0 209.165.200.225',
+    'object network INSIDE-NET',
+    ' subnet 192.168.1.0 255.255.255.0',
+    ' nat (inside,outside) dynamic interface',
+    'access-list OUTSIDE-IN extended permit icmp any any echo-reply',
+    'access-group OUTSIDE-IN in interface outside',
+    'dhcpd address 192.168.1.10-192.168.1.30 inside',
+    'dhcpd dns 198.51.100.10',
+    'dhcpd enable inside',
+  ]);
+  lab.ios('R1', 'router-2g2s', 808, 40, [
+    'interface GigabitEthernet0/0',
+    ' ip address 209.165.200.225 255.255.255.248',
+    ' no shutdown',
+    'interface GigabitEthernet0/1',
+    ' ip address 198.51.100.1 255.255.255.0',
+    ' no shutdown',
+  ]);
+  lab.ios('SW1', 'switch-24', 232, 232, []);
+  lab.dhcpPc('PC1', 40, 424);
+  lab.dhcpPc('PC2', 424, 424);
+  lab.server(
+    'Server',
+    808,
+    232,
+    '198.51.100.10/24',
+    { dns: { enabled: false, records: [] }, http: { enabled: true, indexHtml: ASA_PAGE } },
+    '198.51.100.1',
+  );
+  lab.cable(['PC1', 'FastEthernet0'], ['SW1', 'FastEthernet0/1']);
+  lab.cable(['PC2', 'FastEthernet0'], ['SW1', 'FastEthernet0/2']);
+  lab.cable(['SW1', 'GigabitEthernet0/1'], ['ASA1', 'GigabitEthernet1/2']);
+  lab.cable(['ASA1', 'GigabitEthernet1/1'], ['R1', 'GigabitEthernet0/0']);
+  lab.cable(['R1', 'GigabitEthernet0/1'], ['Server', 'GigabitEthernet0']);
+  lab.note(
+    'levels',
+    520,
+    -64,
+    'inside is security level 100 and outside 0. Traffic from inside out passes; traffic from outside in needs an access list.',
+  );
+  lab.note(
+    'pat',
+    520,
+    168,
+    'Object NAT translates 192.168.1.0/24 to the outside address 209.165.200.226. The ASA lends the PCs their addresses with dhcpd.',
+  );
+  lab.note(
+    'icmp',
+    40,
+    -64,
+    'An ASA does not inspect ICMP by default, so echo replies come back as new traffic. Access list OUTSIDE-IN lets them in.',
+  );
+  return lab.topology;
+}
+
 function ipv6Slaac() {
   const lab = labBuilder('ipv6-slaac');
   lab.ios('R1', 'router-2g2s', 488, 40, [
@@ -1497,6 +1587,7 @@ export const BUILDERS: Record<string, () => Topology> = {
   'eigrp-feasible-successor': eigrpFeasibleSuccessor,
   'dns-web-server': dnsWebServer,
   'pat-acl': patAcl,
+  'asa-firewall': asaFirewall,
   'ipv6-slaac': ipv6Slaac,
   'remote-management': remoteManagement,
   etherchannel: etherchannelLab,

@@ -33,6 +33,10 @@ const CONSOLE_PORTS: Readonly<Record<DeviceKind, ConsolePort | undefined>> = {
   ipPhone: undefined,
   analogPhone: undefined,
   sniffer: undefined,
+  firewall: { kind: 'console', id: 'Console' as PortId },
+  cloud: undefined,
+  modem: undefined,
+  splitter: undefined,
 };
 
 /** Every router and switch has a Console port, and every PC an RS-232 port. Other devices have neither. */

@@ -55,6 +55,8 @@ import type {
   NeighborState,
 } from './l3v6/status';
 import type { HsrpGroupStatus, HsrpPeerStatus, HsrpTrackStatus } from './l3/hsrp';
+import type { FrameRelayPvc, FrameRelayStatus, PvcStatus } from './wan/frameRelay';
+import type { AsaConnEntry, AsaXlateEntry, FirewallStatus } from './security/policy';
 import type { DeviceUnavailable } from './module';
 import type { CapturedFrame } from './sniffer';
 import type { CmeStatus, DnChannelState, EphoneStatus } from './l3/cme';
@@ -90,6 +92,9 @@ export type {
   PhoneAction,
   PhoneCall,
   PhoneStatus,
+  AsaConnEntry,
+  AsaXlateEntry,
+  FirewallStatus,
   FtpEvent,
   FtpListener,
   FtpListing,
@@ -140,6 +145,8 @@ export type {
   FetchEvent,
   FetchFailure,
   FetchListener,
+  FrameRelayPvc,
+  FrameRelayStatus,
   HostAddressing,
   HttpResponse,
   Ipv6AddressEntry,
@@ -178,6 +185,7 @@ export type {
   PingSummary,
   PortRole,
   PortState,
+  PvcStatus,
   RipStatus,
   RipTimers,
   Route,
@@ -393,6 +401,10 @@ export interface SimAPI {
   ipv6Status(device: DeviceId): Result<Ipv6Status, DeviceUnavailable>;
   /** A router or multilayer switch's HSRP groups as they run now, for `show standby`. */
   standbyStatus(device: DeviceId): Result<readonly HsrpGroupStatus[], DeviceUnavailable>;
+  /** A router's Frame Relay circuits, for `show frame-relay pvc` and `show frame-relay map`. */
+  frameRelayStatus(device: DeviceId): Result<FrameRelayStatus, DeviceUnavailable>;
+  /** An ASA's connections and translations, for `show conn` and `show xlate`. */
+  firewallStatus(device: DeviceId): Result<FirewallStatus, DeviceUnavailable>;
   /**
    * IOS `copy ... tftp:` or `copy tftp: ...`: stores a file on a TFTP server, or fetches one.
    * `listener` hears each block, then `done` (with a get's file) or `failed`, once each.

@@ -5,6 +5,8 @@
   --cable-serial: #c2410c;
   --cable-console: #0f766e;
   --cable-fiber: #7c3aed;
+  --cable-phone: #1d4ed8;
+  --cable-coaxial: #be123c;
   --wireless: #0284c7;
   --light-unknown: var(--text-3);
   /* How strongly an annotation's colour shows in a fill and an edge. */
@@ -18,6 +20,8 @@
   --cable-serial: #fb923c;
   --cable-console: #2dd4bf;
   --cable-fiber: #a78bfa;
+  --cable-phone: #60a5fa;
+  --cable-coaxial: #fb7185;
   --wireless: #38bdf8;
   --annotation-fill: 10%;
   --annotation-edge: 28%;
@@ -158,6 +162,18 @@
   stroke-width: 2.25;
 }
 
+/* A phone line to a DSL modem: dash-dot. */
+.tracer-canvas .react-flow__edge .cable[data-cable='phone'] .cable-path {
+  stroke: var(--cable-phone);
+  stroke-dasharray: 9 3 1.5 3;
+}
+
+/* A coaxial line to a cable modem: heavier, as the cable is. */
+.tracer-canvas .react-flow__edge .cable[data-cable='coaxial'] .cable-path {
+  stroke: var(--cable-coaxial);
+  stroke-width: 2.75;
+}
+
 /* A wireless association: dotted, with waves at the host's end, never selectable. */
 .tracer-canvas .react-flow__edge .wireless-path,
 .tracer-canvas .react-flow__edge .wireless-waves {
@@ -276,6 +292,15 @@
 [data-cable='fiber'] > .cable-swatch {
   stroke: var(--cable-fiber);
   stroke-width: 2;
+}
+
+[data-cable='phone'] > .cable-swatch {
+  stroke: var(--cable-phone);
+}
+
+[data-cable='coaxial'] > .cable-swatch {
+  stroke: var(--cable-coaxial);
+  stroke-width: 2.5;
 }
 
 [data-cable='console'] > .cable-swatch {
