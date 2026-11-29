@@ -2,7 +2,15 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 export type LabId = string & { readonly __brand: 'LabId' };
 
-export const newLabId = () => crypto.randomUUID() as LabId;
+/** Generates a v4 UUID, falling back to `crypto.getRandomValues` outside secure contexts. */
+export function newLabId(): LabId {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID() as LabId;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` as LabId;
+}
 
 export type LabSummary = { id: LabId; name: string; updatedAt: string; deviceCount: number };
 
