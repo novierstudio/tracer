@@ -26,17 +26,14 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type DragEvent,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
-import { findDeviceModel, type DeviceModelId } from '@/devices/catalog';
 import { useRegisterCommands } from '@/features/command/registry';
 import { openWindow } from '@/features/inspector/windows';
-import { DEVICE_DRAG_TYPE } from '@/features/palette/DeviceStrip';
 import { TrafficOverlay } from '@/features/simulation/TrafficOverlay';
 import type { AnnotationId, AnnotationKind, DeviceId, LinkId } from '@/model';
 import { useEditor } from '@/model/react';
@@ -54,7 +51,6 @@ import {
   canvasCommands,
   fitOptions,
   lastPointer,
-  placeDevice,
   trackPointer,
   usePortLabels,
 } from './controller';
@@ -206,14 +202,14 @@ function holdPanCursor(event: ReactPointerEvent) {
   if (event.button === 2 && target.closest('.nopan')) return;
   const root = document.documentElement;
   const start = { x: event.clientX, y: event.clientY };
-  root.dataset.canvasPan = 'grab';
+  root.dataset.cursor = 'grab';
   const move = (moved: PointerEvent) => {
     if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) > 2) {
-      root.dataset.canvasPan = 'grabbing';
+      root.dataset.cursor = 'grabbing';
     }
   };
   const release = () => {
-    delete root.dataset.canvasPan;
+    delete root.dataset.cursor;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', release);
     window.removeEventListener('pointercancel', release);
@@ -223,12 +219,6 @@ function holdPanCursor(event: ReactPointerEvent) {
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
   window.addEventListener('blur', release);
-}
-
-function onDragOver(event: DragEvent) {
-  if (!event.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
 }
 
 // Fit once when the canvas opens on an existing lab. React Flow's own fitView prop would instead
@@ -345,17 +335,6 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
     if (flow.viewportInitialized) fitOnOpen(flow);
   }, [flow, lab]);
 
-  const flowPoint = (event: { clientX: number; clientY: number }) =>
-    flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-
-  const onDrop = (event: DragEvent) => {
-    const model = findDeviceModel(event.dataTransfer.getData(DEVICE_DRAG_TYPE));
-    if (!model) return;
-    event.preventDefault();
-    element.current?.focus({ preventScroll: true });
-    placeDevice(model.id as DeviceModelId, flowPoint(event));
-  };
-
   return (
     <div
       className="size-full"
@@ -379,8 +358,6 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
         onNodeDoubleClick={onNodeDoubleClick}
         onEdgeDoubleClick={onEdgeDoubleClick}
         onConnect={onConnect}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
         nodeOrigin={[0.5, 0.5]}
         snapToGrid={!altHeld}
         snapGrid={[GRID, GRID]}

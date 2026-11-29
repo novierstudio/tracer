@@ -41,14 +41,15 @@
   cursor: default;
 }
 
-/* A right or middle drag that pans holds the hand cursor over everything until the release. */
-:root[data-canvas-pan='grab'],
-:root[data-canvas-pan='grab'] * {
+/* A right or middle drag that pans, or a device carried from the palette, holds the hand cursor
+   over everything until the release. */
+:root[data-cursor='grab'],
+:root[data-cursor='grab'] * {
   cursor: grab !important;
 }
 
-:root[data-canvas-pan='grabbing'],
-:root[data-canvas-pan='grabbing'] * {
+:root[data-cursor='grabbing'],
+:root[data-cursor='grabbing'] * {
   cursor: grabbing !important;
 }
 

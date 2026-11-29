@@ -6,6 +6,7 @@ import {
   openConfig,
   openLab,
   select,
+  stripTile,
   widenSidebar,
 } from './lab';
 
@@ -101,6 +102,53 @@ test.describe('at 1440×900', () => {
       return event.defaultPrevented;
     });
     expect(prevented).toBe(true);
+  });
+
+  test('a carried device matches the zoom over the canvas, and Esc or a miss places nothing', async ({
+    page,
+  }) => {
+    await openLab(page);
+    await page.keyboard.press('=');
+    const zoom = () =>
+      page
+        .locator('.react-flow__viewport')
+        .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    await expect.poll(zoom).toBeGreaterThan(1);
+    const tile = (await (await stripTile(page, 'PC-PT')).boundingBox())!;
+    const box = (await canvas(page).boundingBox())!;
+    const carried = page.getByTestId('carried-device');
+    const scale = () =>
+      carried.locator(':scope > div').evaluate((el) => Number(getComputedStyle(el).scale));
+    const devices = page.locator('.react-flow__node-device');
+    const count = await devices.count();
+
+    // Off the canvas it is lifted to 90%; over it, 90% of the canvas's zoom, as it will land.
+    await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tile.x + tile.width / 2, tile.y - 6, { steps: 3 });
+    await expect(carried).toBeVisible();
+    await expect.poll(scale).toBeCloseTo(0.9, 2);
+    await page.mouse.move(box.x + 300, box.y + 200, { steps: 6 });
+    const expected = 0.9 * (await zoom());
+    await expect.poll(scale).toBeCloseTo(expected, 2);
+    await expect(page.locator('html')).toHaveAttribute('data-cursor', 'grabbing');
+
+    // Esc calls it off: it goes back to its tile and nothing lands, even on release.
+    await page.keyboard.press('Escape');
+    await expect(carried).toHaveCount(0);
+    await page.mouse.up();
+    await expect(devices).toHaveCount(count);
+    await expect(page.locator('html')).not.toHaveAttribute('data-cursor');
+
+    // Let go over the top bar, outside the canvas: nothing lands either.
+    await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 300, box.y + 200, { steps: 6 });
+    await expect(carried).toBeVisible();
+    await page.mouse.move(box.x + 300, box.y - 20, { steps: 3 });
+    await page.mouse.up();
+    await expect(carried).toHaveCount(0);
+    await expect(devices).toHaveCount(count);
   });
 
   test('a dragged device lifts to 90% and lands at full size', async ({ page }) => {

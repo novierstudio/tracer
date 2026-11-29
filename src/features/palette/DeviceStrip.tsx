@@ -1,5 +1,5 @@
 import { SearchIcon } from 'lucide-react';
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   CATEGORY_LABELS,
   DEVICE_CATEGORIES,
@@ -11,13 +11,9 @@ import {
   type DeviceModelId,
 } from '@/devices/catalog';
 import { DeviceSprite } from '@/devices/icons';
-import { canvasZoom, placeDevice } from '@/features/canvas/controller';
-import { TILE } from '@/features/canvas/geometry';
-import { cn } from '@/ui/cn';
+import { placeDevice } from '@/features/canvas/controller';
 import { Input } from '@/ui/input';
-
-/** The drop payload is the catalog model id. */
-export const DEVICE_DRAG_TYPE = 'application/x-tracer-device';
+import { useCarry } from './carry';
 
 type Entry = { model: DeviceModel; summary: string; haystack: string };
 
@@ -58,79 +54,35 @@ export function filterCatalog(query: string): Entry[] {
   return ENTRIES.filter((entry) => words.every((word) => entry.haystack.includes(word)));
 }
 
-/** A device dragged from the strip previews at the size it lands at, lifted to 90% as on the canvas. */
-const LIFTED_SPRITE = (TILE + 8) * 0.9;
-
-function previewSprite(event: DragEvent<HTMLElement>) {
-  const art = event.currentTarget.querySelector('img, svg');
-  if (!(art instanceof HTMLElement || art instanceof SVGElement)) return;
-  const size = Math.round(Math.min(Math.max(LIFTED_SPRITE * canvasZoom(), 24), 160));
-  const ghost = art.cloneNode(true) as HTMLElement | SVGElement;
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    top: '-1000px',
-    left: '-1000px',
-    width: `${size}px`,
-    height: `${size}px`,
-  });
-  document.body.append(ghost);
-  event.dataTransfer.setDragImage(ghost, size / 2, size / 2);
-  setTimeout(() => ghost.remove());
-}
-
-type TileProps = {
-  name: string;
-  title: string;
-  icon: ReactNode;
-  drag?: { type: string; payload: string; sprite?: boolean };
-  active?: boolean;
-  onAdd: () => void;
-};
-
-// Clicking, or Enter on a focused tile, adds the item in the middle of the canvas view.
-function Tile({ name, title, icon, drag, active, onAdd }: TileProps) {
-  const onDragStart = (event: DragEvent<HTMLLIElement>) => {
-    if (!drag) return;
-    event.dataTransfer.setData(drag.type, drag.payload);
-    event.dataTransfer.effectAllowed = 'copy';
-    if (drag.sprite) previewSprite(event);
-  };
+/**
+ * A model in the strip. Clicking it, or Enter or Space on it, adds the device in the middle of the
+ * canvas view; carrying it with the pointer puts it where it is let go.
+ */
+function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
+  const carry = useCarry(model);
+  const add = () => placeDevice(model.id as DeviceModelId);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    onAdd();
+    add();
   };
   return (
     <li
-      draggable={drag !== undefined}
       tabIndex={0}
-      title={title}
-      data-active={active || undefined}
-      onDragStart={onDragStart}
-      onClick={onAdd}
-      onKeyDown={onKeyDown}
-      className={cn(
-        'flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-md px-1 pt-1 pb-1.5 transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 data-active:bg-accent/12 data-active:text-accent-text',
-        drag ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
-      )}
-    >
-      <span className="flex size-10 items-center justify-center">{icon}</span>
-      <span className="line-clamp-2 w-full text-center text-[11px] leading-[13px] break-words text-fg-1">
-        {name}
-      </span>
-    </li>
-  );
-}
-
-function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
-  return (
-    <Tile
-      name={model.name}
       title={`${model.name} · ${summary}. Click to add it, or drag it onto the canvas.`}
-      icon={<DeviceSprite name={model.icon} loading="lazy" className="size-10" />}
-      drag={{ type: DEVICE_DRAG_TYPE, payload: model.id, sprite: true }}
-      onAdd={() => placeDevice(model.id as DeviceModelId)}
-    />
+      onClick={add}
+      onKeyDown={onKeyDown}
+      {...carry.handlers}
+      className="flex w-[76px] shrink-0 cursor-grab touch-pan-x flex-col items-center gap-1 rounded-md px-1 pt-1 pb-1.5 transition-colors outline-none select-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
+    >
+      <span className="flex size-10 items-center justify-center">
+        <DeviceSprite name={model.icon} loading="lazy" className="size-10" />
+      </span>
+      <span className="line-clamp-2 w-full text-center text-[11px] leading-[13px] break-words text-fg-1">
+        {model.name}
+      </span>
+      {carry.overlay}
+    </li>
   );
 }
 
