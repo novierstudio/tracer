@@ -3,7 +3,6 @@ import { openConfig, openLab } from './lab';
 
 const regions = (page: Page) => ({
   topBar: page.getByRole('banner'),
-  rail: page.getByRole('navigation', { name: 'Palette sections' }),
   palette: page.getByRole('complementary', { name: 'Device palette' }),
   canvas: page.getByRole('main', { name: 'Canvas' }),
   bottom: page.getByRole('region', { name: 'Bottom panel' }),
@@ -18,7 +17,7 @@ test.describe('desktop shell', () => {
     const r = regions(page);
 
     await expect(page).toHaveTitle('Tracer');
-    for (const region of [r.topBar, r.rail, r.palette, r.canvas, r.statusBar]) {
+    for (const region of [r.topBar, r.palette, r.canvas, r.statusBar]) {
       await expect(region).toBeVisible();
     }
     await expect(r.bottom).toBeHidden();
@@ -79,7 +78,7 @@ test.describe('desktop shell', () => {
 
     await page.keyboard.press('Escape');
     await expect(r.palette).toBeInViewport();
-    expect((await r.canvas.boundingBox())!.width).toBeLessThan(1440);
+    expect((await r.canvas.boundingBox())!.height).toBeLessThan(900);
   });
 
   test('Ctrl+Enter switches to Simulation and opens the bottom panel', async ({ page }) => {
@@ -172,10 +171,11 @@ test.describe('phone', () => {
     const models = r.palette.getByRole('list', { name: 'Routers' });
     expect(await models.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
 
-    await r.rail.getByRole('button', { name: 'Devices' }).click();
+    const paletteToggle = page.getByRole('button', { name: 'Toggle device palette' });
+    await paletteToggle.click();
     await expect(r.palette).toBeHidden();
-    await r.rail.getByRole('button', { name: 'Connections' }).click();
-    await expect(r.palette.getByRole('list', { name: 'Connections' })).toBeVisible();
+    await paletteToggle.click();
+    await expect(r.palette).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
 
     const win = await openConfig(page, 'R1');

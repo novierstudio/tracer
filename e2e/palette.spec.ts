@@ -1,16 +1,22 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 1440, height: 900 } });
-
-const labels = (buttons: Locator) =>
-  buttons.evaluateAll((each) => each.map((button) => button.getAttribute('aria-label')));
 
 test('the device strip lists the catalog by category and filters it', async ({ page }) => {
   await page.goto('./');
   const strip = page.getByRole('complementary', { name: 'Device palette' });
-  const categories = strip.getByRole('navigation', { name: 'Device categories' });
+  const categories = strip.getByRole('listbox', { name: 'Device categories' });
 
-  expect(await labels(categories.getByRole('button'))).toEqual([
+  // Each row is the category's sprite and its name, under its group's heading.
+  await expect(categories.getByRole('group')).toHaveText([
+    /^Network Devices/,
+    /^End Devices/,
+    /^Components/,
+  ]);
+  await expect(
+    categories.getByRole('group', { name: 'Network Devices' }).getByRole('option'),
+  ).toHaveText(['Routers', 'Switches', 'Hubs', 'Wireless Devices', 'Security', 'WAN Emulation']);
+  await expect(categories.getByRole('option')).toHaveText([
     'Routers',
     'Switches',
     'Hubs',
@@ -20,11 +26,10 @@ test('the device strip lists the catalog by category and filters it', async ({ p
     'End Devices',
     'Home',
     'Components',
-    'Connections',
-    'Annotate',
   ]);
-  await expect(categories.getByRole('button', { name: 'Routers' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(categories.getByRole('option', { name: 'Routers' }).locator('img')).toBeVisible();
+  await expect(categories.getByRole('option', { name: 'Routers' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
   await expect(strip.getByRole('list', { name: 'Routers' }).getByRole('listitem')).toHaveText([
@@ -43,7 +48,7 @@ test('the device strip lists the catalog by category and filters it', async ({ p
     '2811',
   ]);
 
-  await categories.getByRole('button', { name: 'Switches' }).click();
+  await categories.getByRole('option', { name: 'Switches' }).click();
   await expect(strip.getByRole('list', { name: 'Switches' }).getByRole('listitem')).toHaveText([
     '2960-24TT',
     '2960-48TT',
@@ -59,17 +64,20 @@ test('the device strip lists the catalog by category and filters it', async ({ p
   ]);
   await expect(strip.getByRole('listitem', { name: /^2960-24TT · 24× Fa, 2× Gi/ })).toBeVisible();
 
-  await categories.getByRole('button', { name: 'Connections' }).click();
-  await expect(strip.getByRole('list', { name: 'Connections' }).getByRole('listitem')).toHaveText([
-    'Auto',
-    'Straight',
-    'Crossover',
-    'Fiber',
-    'Coaxial',
-    'Serial',
-    'Console',
-    'Phone',
-  ]);
+  // One tab stop, and the arrow keys, Home and End move the choice with the focus.
+  const switches = categories.getByRole('option', { name: 'Switches' });
+  await switches.focus();
+  await page.keyboard.press('ArrowDown');
+  const hubs = categories.getByRole('option', { name: 'Hubs' });
+  await expect(hubs).toBeFocused();
+  await expect(hubs).toHaveAttribute('aria-selected', 'true');
+  await expect(switches).toHaveAttribute('tabindex', '-1');
+  await expect(strip.getByRole('list', { name: 'Hubs' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(categories.getByRole('option', { name: 'Components' })).toBeFocused();
+  await expect(strip.getByRole('list', { name: 'Components' })).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(categories.getByRole('option', { name: 'Routers' })).toBeFocused();
 
   const search = strip.getByRole('searchbox', { name: 'Search devices' });
   await search.fill('laptop');
@@ -84,7 +92,7 @@ test('the device strip lists the catalog by category and filters it', async ({ p
 test('a strip device is keyboard-focusable and drags its model id', async ({ page }) => {
   await page.goto('./');
   const strip = page.getByRole('complementary', { name: 'Device palette' });
-  await strip.getByRole('button', { name: 'Switches' }).click();
+  await strip.getByRole('option', { name: 'Switches' }).click();
 
   await strip.getByRole('searchbox', { name: 'Search devices' }).focus();
   await page.keyboard.press('Tab');

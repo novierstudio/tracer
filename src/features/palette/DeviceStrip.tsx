@@ -1,5 +1,5 @@
 import { SearchIcon } from 'lucide-react';
-import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   CATEGORY_LABELS,
   DEVICE_CATEGORIES,
@@ -15,10 +15,10 @@ import { canvasZoom, placeDevice } from '@/features/canvas/controller';
 import { TILE } from '@/features/canvas/geometry';
 import { cn } from '@/ui/cn';
 import { Input } from '@/ui/input';
-import { Tooltip } from '@/ui/tooltip';
 
 /** The drop payload is the catalog model id. */
 export const DEVICE_DRAG_TYPE = 'application/x-tracer-device';
+
 type Entry = { model: DeviceModel; summary: string; haystack: string };
 
 const GROUP_LABELS = new Map<DeviceCategory, string>(
@@ -39,11 +39,18 @@ const ENTRIES: Entry[] = DEVICE_CATEGORIES.flatMap((category) =>
   }),
 );
 
-/** The categories that hold a model, in catalog order, each shown by its first model's sprite. */
-const CATEGORIES = DEVICE_CATEGORIES.flatMap((category) => {
-  const first = ENTRIES.find((entry) => entry.model.category === category);
-  return first ? [{ category, icon: first.model.icon }] : [];
+/**
+ * The categories that hold a model, in catalog order under their group, each shown by its first
+ * model's sprite.
+ */
+const GROUPS = DEVICE_GROUPS.flatMap((group) => {
+  const categories = group.categories.flatMap((category: DeviceCategory) => {
+    const first = ENTRIES.find((entry) => entry.model.category === category);
+    return first ? [{ category, icon: first.model.icon }] : [];
+  });
+  return categories.length > 0 ? [{ label: group.label, categories }] : [];
 });
+const CATEGORIES = GROUPS.flatMap((group) => group.categories);
 
 /** Every entry matching each word of the query, in catalog order. */
 export function filterCatalog(query: string): Entry[] {
@@ -127,29 +134,71 @@ function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
   );
 }
 
-function CategoryButton({
-  label,
-  pressed,
-  onClick,
-  children,
+const STEPS: Record<string, (index: number) => number> = {
+  ArrowDown: (index) => index + 1,
+  ArrowUp: (index) => index - 1,
+  Home: () => 0,
+  End: () => CATEGORIES.length - 1,
+};
+
+/**
+ * The categories as Packet Tracer lists them: sprite and name, under their group's heading. A
+ * listbox with one tab stop; the arrow keys, Home and End move the choice and the focus with it.
+ * While a search runs no row is chosen, and choosing one clears it.
+ */
+function CategoryList({
+  value,
+  onChange,
 }: {
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  value: DeviceCategory | null;
+  onChange: (category: DeviceCategory) => void;
 }) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const current = value ?? CATEGORIES[0]!.category;
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = CATEGORIES.findIndex((each) => each.category === current);
+    const next = CATEGORIES[Math.min(Math.max(step(index), 0), CATEGORIES.length - 1)]!.category;
+    onChange(next);
+    list.current?.querySelector<HTMLElement>(`[data-category="${next}"]`)?.focus();
+  };
   return (
-    <Tooltip label={label} side="top">
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={pressed}
-        onClick={onClick}
-        className="flex size-8 cursor-default items-center justify-center rounded-md text-fg-2 transition-colors outline-none hover:bg-surface-2 hover:text-fg-1 focus-visible:ring-2 focus-visible:ring-accent/40 aria-pressed:bg-accent/12 aria-pressed:text-accent-text aria-pressed:ring-1 aria-pressed:ring-accent/40"
-      >
-        {children}
-      </button>
-    </Tooltip>
+    <div
+      ref={list}
+      role="listbox"
+      aria-label="Device categories"
+      onKeyDown={onKeyDown}
+      className="w-44 shrink-0 overflow-y-auto overscroll-contain border-r border-line py-1 max-sm:w-36"
+    >
+      {GROUPS.map((group, index) => (
+        <div key={group.label} role="group" aria-labelledby={`${id}-${index}`}>
+          <div
+            id={`${id}-${index}`}
+            role="presentation"
+            className="px-3 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wide text-fg-3 uppercase"
+          >
+            {group.label}
+          </div>
+          {group.categories.map(({ category, icon }) => (
+            <div
+              key={category}
+              role="option"
+              data-category={category}
+              aria-selected={category === value}
+              tabIndex={category === current ? 0 : -1}
+              onClick={() => onChange(category)}
+              className="mx-1 flex h-7 cursor-default items-center gap-2 rounded-md px-1.5 text-xs text-fg-1 outline-none select-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 aria-selected:bg-accent/12 aria-selected:font-medium aria-selected:text-accent-text"
+            >
+              <DeviceSprite name={icon} className="size-6 shrink-0" />
+              <span className="truncate">{CATEGORY_LABELS[category]}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -173,24 +222,13 @@ export function DeviceStrip({ inert }: DeviceStripProps) {
       inert={inert}
       className="flex h-30 shrink-0 border-t border-line bg-surface-1"
     >
-      <nav
-        aria-label="Device categories"
-        className="grid shrink-0 grid-cols-6 content-center gap-0.5 border-r border-line px-1.5"
-      >
-        {CATEGORIES.map(({ category: each, icon }) => (
-          <CategoryButton
-            key={each}
-            label={CATEGORY_LABELS[each]}
-            pressed={!searching && category === each}
-            onClick={() => {
-              setCategory(each);
-              setQuery('');
-            }}
-          >
-            <DeviceSprite name={icon} className="size-7" />
-          </CategoryButton>
-        ))}
-      </nav>
+      <CategoryList
+        value={searching ? null : category}
+        onChange={(next) => {
+          setCategory(next);
+          setQuery('');
+        }}
+      />
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-9 shrink-0 items-center gap-3 px-3">
           <h2 className="truncate text-xs font-semibold text-fg-1 max-sm:sr-only">{title}</h2>
