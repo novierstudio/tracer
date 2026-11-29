@@ -36,7 +36,7 @@ import { formatShortcut } from '@/app/shell/shortcuts';
 import { findDeviceModel, type DeviceModelId } from '@/devices/catalog';
 import { useRegisterCommands } from '@/features/command/registry';
 import { openWindow } from '@/features/inspector/windows';
-import { ANNOTATION_DRAG_TYPE, DEVICE_DRAG_TYPE } from '@/features/palette/DeviceStrip';
+import { DEVICE_DRAG_TYPE } from '@/features/palette/DeviceStrip';
 import { TrafficOverlay } from '@/features/simulation/TrafficOverlay';
 import type { AnnotationId, AnnotationKind, DeviceId, LinkId } from '@/model';
 import { useEditor } from '@/model/react';
@@ -44,13 +44,12 @@ import { editorStore } from '@/model/store';
 import { cn } from '@/ui/cn';
 import { EmptyState } from '@/ui/empty-state';
 import { AreaNode, NoteNode, ShapeNode, TextNode } from './AnnotationNodes';
-import { ANNOTATION_KINDS, ANNOTATION_TOOLS, type AnnotationTool } from './annotations';
+import { ANNOTATION_KINDS } from './annotations';
 import { CableEdge, WirelessEdge } from './CableEdge';
 import { ToolHint, Toolbar, ZoomControls } from './CanvasControls';
 import { cableTool, useCableTool } from './cableTool';
 import { useCanvasUi } from './canvasUi';
 import {
-  addAnnotationAt,
   attachCanvas,
   canvasCommands,
   fitOptions,
@@ -189,8 +188,6 @@ function onConnect({ source, target }: Connection) {
   if (isDeviceId(source) && isDeviceId(target)) cableTool.getState().quickConnect(source, target);
 }
 
-const DROP_TYPES = [DEVICE_DRAG_TYPE, ANNOTATION_DRAG_TYPE];
-
 // A right-drag pans, so the browser's menu stays shut over the canvas, except in a text field.
 function suppressContextMenu(event: MouseEvent) {
   const target = event.target as HTMLElement;
@@ -229,7 +226,7 @@ function holdPanCursor(event: ReactPointerEvent) {
 }
 
 function onDragOver(event: DragEvent) {
-  if (!DROP_TYPES.some((type) => event.dataTransfer.types.includes(type))) return;
+  if (!event.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
 }
@@ -352,14 +349,11 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
     flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
 
   const onDrop = (event: DragEvent) => {
-    const tool = event.dataTransfer.getData(ANNOTATION_DRAG_TYPE);
-    const annotation = tool in ANNOTATION_TOOLS ? (tool as AnnotationTool) : undefined;
     const model = findDeviceModel(event.dataTransfer.getData(DEVICE_DRAG_TYPE));
-    if (!annotation && !model) return;
+    if (!model) return;
     event.preventDefault();
     element.current?.focus({ preventScroll: true });
-    if (model) placeDevice(model.id as DeviceModelId, flowPoint(event));
-    else if (annotation) addAnnotationAt(annotation, flowPoint(event));
+    placeDevice(model.id as DeviceModelId, flowPoint(event));
   };
 
   return (

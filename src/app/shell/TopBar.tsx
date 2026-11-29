@@ -132,7 +132,7 @@ function FileName() {
   );
 }
 
-function PanelButton({ toggle, className }: { toggle: PanelToggle; className?: string }) {
+function PanelButton({ toggle }: { toggle: PanelToggle }) {
   const Icon = PANEL_ICONS[toggle.id];
   const { label } = SHORTCUTS[toggle.id];
   return (
@@ -143,7 +143,6 @@ function PanelButton({ toggle, className }: { toggle: PanelToggle; className?: s
         aria-label={label}
         aria-pressed={toggle.open}
         onClick={toggle.onToggle}
-        className={className}
       >
         <Icon />
       </Button>
@@ -222,7 +221,7 @@ export function TopBar({ mode, onModeChange, panels, onOpenHelp, onOpenCommands 
           </Button>
         </Tooltip>
         <ShareButton />
-        <PanelButton toggle={panels.palette} className="max-sm:hidden" />
+        <PanelButton toggle={panels.palette} />
         <PanelButton toggle={panels.bottom} />
         <ThemeMenu />
       </div>

@@ -11,7 +11,7 @@ import { fileSession } from '@/features/files/session';
 import { ConfigWindows } from '@/features/inspector/ConfigWindows';
 import { canOpenSelected, openSelectedWindow } from '@/features/inspector/windows';
 import { OnboardingLayer } from '@/features/onboarding/OnboardingLayer';
-import { DeviceStrip, type PaletteSection } from '@/features/palette/DeviceStrip';
+import { DeviceStrip } from '@/features/palette/DeviceStrip';
 import { LabSettingsDialog } from '@/features/settings/LabSettings';
 import { BottomPanel } from '@/features/simulation/BottomPanel';
 import { simulation } from '@/features/simulation/controller';
@@ -22,7 +22,6 @@ import { editorStore } from '@/model/store';
 import { Kbd } from '@/ui/kbd';
 import { readJson, safeStorage } from '../storage';
 import { HelpDialogs, type HelpDialog } from './HelpDialogs';
-import { Rail } from './Rail';
 import { formatShortcut, matchShortcut, SHORTCUTS, type ShortcutId } from './shortcuts';
 import { StatusBar } from './StatusBar';
 import { TopBar, type Mode } from './TopBar';
@@ -99,7 +98,6 @@ function isEditable(target: EventTarget | null) {
 export function Shell() {
   const mode = useSimulation((state) => state.mode);
   const [focus, setFocus] = useState(false);
-  const [section, setSection] = useState<PaletteSection>('devices');
   const [help, setHelp] = useState<HelpDialog | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
 
@@ -125,12 +123,6 @@ export function Shell() {
   const changeMode = (next: Mode) => {
     simulation.setMode(next);
     if (next === 'simulation') bottom.expand();
-  };
-
-  const selectSection = (next: PaletteSection) => {
-    if (stripOpen && section === next) return showStrip(false);
-    setSection(next);
-    showStrip(true);
   };
 
   const runShortcut = (id: ShortcutId, event?: KeyboardEvent) => {
@@ -219,7 +211,7 @@ export function Shell() {
   const workspaceWithStrip = (
     <div className="flex min-w-0 flex-1 flex-col">
       {workspace}
-      {stripOpen && <DeviceStrip section={section} onSectionChange={setSection} inert={focus} />}
+      {stripOpen && <DeviceStrip inert={focus} />}
     </div>
   );
 
@@ -238,7 +230,6 @@ export function Shell() {
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <Rail active={stripOpen ? section : null} onSelect={selectSection} inert={focus} />
         {workspaceWithStrip}
       </div>
       <StatusBar mode={mode} onOpenHelp={setHelp} inert={focus} />

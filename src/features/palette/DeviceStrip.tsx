@@ -1,4 +1,4 @@
-import { CableIcon, RouterIcon, SearchIcon, StickyNoteIcon, type LucideIcon } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   CATEGORY_LABELS,
@@ -11,31 +11,14 @@ import {
   type DeviceModelId,
 } from '@/devices/catalog';
 import { DeviceSprite } from '@/devices/icons';
-import { formatShortcut } from '@/app/shell/shortcuts';
-import { ANNOTATION_TOOLS, type AnnotationTool } from '@/features/canvas/annotations';
-import { CableSwatch, CABLE_TOOLBAR_LABELS } from '@/features/canvas/CableSwatch';
-import { CABLE_CHOICES, type CableChoice } from '@/features/canvas/cables';
-import { cableTool, useCableTool } from '@/features/canvas/cableTool';
-import { addAnnotationAt, canvasZoom, placeDevice, viewCentre } from '@/features/canvas/controller';
+import { canvasZoom, placeDevice } from '@/features/canvas/controller';
 import { TILE } from '@/features/canvas/geometry';
 import { cn } from '@/ui/cn';
 import { Input } from '@/ui/input';
 import { Tooltip } from '@/ui/tooltip';
 
-export const PALETTE_SECTIONS = ['devices', 'connections', 'annotate'] as const;
-export type PaletteSection = (typeof PALETTE_SECTIONS)[number];
-
 /** The drop payload is the catalog model id. */
 export const DEVICE_DRAG_TYPE = 'application/x-tracer-device';
-/** The drop payload is the annotation tool, such as `area`. */
-export const ANNOTATION_DRAG_TYPE = 'application/x-tracer-annotation';
-
-export const SECTION_INFO: Record<PaletteSection, { label: string; icon: LucideIcon }> = {
-  devices: { label: 'Devices', icon: RouterIcon },
-  connections: { label: 'Connections', icon: CableIcon },
-  annotate: { label: 'Annotate', icon: StickyNoteIcon },
-};
-
 type Entry = { model: DeviceModel; summary: string; haystack: string };
 
 const GROUP_LABELS = new Map<DeviceCategory, string>(
@@ -144,53 +127,6 @@ function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
   );
 }
 
-const CABLE_HINTS: Record<CableChoice, string> = {
-  auto: 'Picks the right cable for each pair of ports',
-  straight: 'Copper straight-through',
-  crossover: 'Copper crossover',
-  fiber: 'Fiber optic',
-  coaxial: 'Coaxial, to a cable modem',
-  serial: 'Serial DCE/DTE',
-  console: 'Console, to reach a CLI from a PC',
-  phone: 'Phone line, to a DSL modem',
-};
-
-function CableTile({ cable }: { cable: CableChoice }) {
-  const active = useCableTool((state) => state.step !== null && state.cable === cable);
-  const label = CABLE_TOOLBAR_LABELS[cable];
-  return (
-    <Tile
-      name={label}
-      title={`${CABLE_HINTS[cable]}. Click it, then click two devices to connect them.`}
-      icon={
-        <span className="flex scale-[1.6] items-center">
-          <CableSwatch cable={cable} />
-        </span>
-      }
-      active={active}
-      onAdd={() => cableTool.getState().chooseCable(cable)}
-    />
-  );
-}
-
-const ANNOTATE_ORDER: AnnotationTool[] = ['note', 'text', 'area', 'rectangle', 'ellipse'];
-
-function AnnotationTile({ tool }: { tool: AnnotationTool }) {
-  const { label, summary, icon: Icon, shortcut } = ANNOTATION_TOOLS[tool];
-  return (
-    <Tile
-      name={label}
-      title={`${summary}${shortcut ? ` · ${formatShortcut(shortcut)}` : ''}. Click to add one mid-view, or drag it to a spot.`}
-      icon={<Icon className={cn('size-6', tool === 'note' ? 'text-warn' : 'text-fg-2')} />}
-      drag={{ type: ANNOTATION_DRAG_TYPE, payload: tool }}
-      onAdd={() => {
-        const at = viewCentre();
-        if (at) addAnnotationAt(tool, at);
-      }}
-    />
-  );
-}
-
 function CategoryButton({
   label,
   pressed,
@@ -217,44 +153,19 @@ function CategoryButton({
   );
 }
 
-type DeviceStripProps = {
-  section: PaletteSection;
-  onSectionChange: (section: PaletteSection) => void;
-  inert?: boolean;
-};
+type DeviceStripProps = { inert?: boolean };
 
 /**
  * The device box along the bottom of the canvas, as Packet Tracer lays it out: category buttons on
  * the left and the chosen category's models in a row beside them, with search over the catalog.
  */
-export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProps) {
+export function DeviceStrip({ inert }: DeviceStripProps) {
   const [category, setCategory] = useState<DeviceCategory>(CATEGORIES[0]!.category);
   const [query, setQuery] = useState('');
-  const searching = section === 'devices' && query.trim() !== '';
+  const searching = query.trim() !== '';
   const results = searching ? filterCatalog(query) : [];
-  const title = searching
-    ? 'Search results'
-    : section === 'devices'
-      ? CATEGORY_LABELS[category]
-      : SECTION_INFO[section].label;
-  const show = (next: PaletteSection, nextCategory?: DeviceCategory) => {
-    if (nextCategory) setCategory(nextCategory);
-    setQuery('');
-    onSectionChange(next);
-  };
-
-  let items: ReactNode;
-  if (searching) {
-    items = results.map((entry) => <DeviceTile key={entry.model.id} entry={entry} />);
-  } else if (section === 'devices') {
-    items = ENTRIES.filter((entry) => entry.model.category === category).map((entry) => (
-      <DeviceTile key={entry.model.id} entry={entry} />
-    ));
-  } else if (section === 'connections') {
-    items = CABLE_CHOICES.map((cable) => <CableTile key={cable} cable={cable} />);
-  } else {
-    items = ANNOTATE_ORDER.map((tool) => <AnnotationTile key={tool} tool={tool} />);
-  }
+  const title = searching ? 'Search results' : CATEGORY_LABELS[category];
+  const shown = searching ? results : ENTRIES.filter((entry) => entry.model.category === category);
 
   return (
     <aside
@@ -270,25 +181,15 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
           <CategoryButton
             key={each}
             label={CATEGORY_LABELS[each]}
-            pressed={!searching && section === 'devices' && category === each}
-            onClick={() => show('devices', each)}
+            pressed={!searching && category === each}
+            onClick={() => {
+              setCategory(each);
+              setQuery('');
+            }}
           >
             <DeviceSprite name={icon} className="size-7" />
           </CategoryButton>
         ))}
-        {(['connections', 'annotate'] as const).map((each) => {
-          const { label, icon: Icon } = SECTION_INFO[each];
-          return (
-            <CategoryButton
-              key={each}
-              label={label}
-              pressed={section === each}
-              onClick={() => show(each)}
-            >
-              <Icon strokeWidth={1.75} className="size-[18px]" />
-            </CategoryButton>
-          );
-        })}
       </nav>
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-9 shrink-0 items-center gap-3 px-3">
@@ -300,10 +201,7 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
               placeholder="Search devices"
               aria-label="Search devices"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                if (section !== 'devices') onSectionChange('devices');
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               className="h-7 pl-7 text-xs"
             />
           </div>
@@ -315,7 +213,9 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
           </p>
         ) : (
           <ul aria-label={title} className="flex min-h-0 flex-1 gap-0.5 overflow-x-auto px-2 pb-1">
-            {items}
+            {shown.map((entry) => (
+              <DeviceTile key={entry.model.id} entry={entry} />
+            ))}
           </ul>
         )}
       </section>
