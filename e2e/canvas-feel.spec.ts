@@ -73,6 +73,20 @@ test.describe('at 1440×900', () => {
     }
     await expect(page.getByRole('menu')).toHaveCount(0);
 
+    // A right press shows an open hand, the pan a closed one, and a release anywhere restores it,
+    // here over the top bar, outside the canvas.
+    const paneCursor = () =>
+      page.locator('.react-flow__pane').evaluate((el) => getComputedStyle(el).cursor);
+    const resting = await paneCursor();
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down({ button: 'right' });
+    await expect.poll(paneCursor).toBe('grab');
+    await page.mouse.move(start.x - 30, start.y + 10, { steps: 3 });
+    await expect.poll(paneCursor).toBe('grabbing');
+    await page.mouse.move(box.x + box.width / 2, box.y - 20, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+    await expect.poll(paneCursor).toBe(resting);
+
     const prevented = await device(page, 'R1').evaluate((el) => {
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
       el.dispatchEvent(event);

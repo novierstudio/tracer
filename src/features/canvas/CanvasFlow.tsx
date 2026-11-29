@@ -28,6 +28,7 @@ import {
   useSyncExternalStore,
   type DragEvent,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -196,6 +197,37 @@ function suppressContextMenu(event: MouseEvent) {
   if (!target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault();
 }
 
+/**
+ * A right or middle press on the pane shows an open hand, and a closed one once the drag pans, as
+ * Space and drag does. The cursor is set on <html>, so it holds over nodes and outside the canvas,
+ * and the release clears it wherever it lands. A right press on a node pans nothing, so it skips.
+ */
+function holdPanCursor(event: ReactPointerEvent) {
+  if (event.pointerType !== 'mouse' || !PAN_BUTTONS.includes(event.button)) return;
+  const target = event.target as Element;
+  if (!target.closest('.react-flow__pane')) return;
+  if (event.button === 2 && target.closest('.nopan')) return;
+  const root = document.documentElement;
+  const start = { x: event.clientX, y: event.clientY };
+  root.dataset.canvasPan = 'grab';
+  const move = (moved: PointerEvent) => {
+    if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) > 2) {
+      root.dataset.canvasPan = 'grabbing';
+    }
+  };
+  const release = () => {
+    delete root.dataset.canvasPan;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', release);
+    window.removeEventListener('blur', release);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
+}
+
 function onDragOver(event: DragEvent) {
   if (!DROP_TYPES.some((type) => event.dataTransfer.types.includes(type))) return;
   event.preventDefault();
@@ -335,6 +367,7 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
       className="size-full"
       onPointerMoveCapture={(event) => trackPointer(event)}
       onPointerLeave={() => trackPointer(null)}
+      onPointerDownCapture={holdPanCursor}
       onContextMenu={suppressContextMenu}
     >
       <ReactFlow<CanvasNode, CanvasEdge>
