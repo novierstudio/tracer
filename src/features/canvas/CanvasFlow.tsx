@@ -3,7 +3,6 @@ import '@xyflow/react/dist/base.css';
 import './canvas.css';
 import {
   ConnectionLineType,
-  MiniMap,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -15,7 +14,6 @@ import {
   type ColorMode,
   type Connection,
   type EdgeChange,
-  type MiniMapNodeProps,
   type NodeChange,
   type NodeMouseHandler,
   type ReactFlowInstance,
@@ -92,7 +90,6 @@ const EDGE_TYPES = { cable: CableEdge, wireless: WirelessEdge };
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 // Middle and right drags pan, as in Packet Tracer; the left button selects and moves.
 const PAN_BUTTONS = [1, 2];
-const MINIMAP_SIZE = { width: 176, height: 112 };
 const COMMANDS = [...canvasCommands, ...selectionCommands];
 
 // React Flow reports what the user did; the store decides. Moves only come from drags, which a
@@ -220,29 +217,6 @@ function subscribeTheme(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   return () => observer.disconnect();
-}
-
-const minimapColor = (node: CanvasNode) => {
-  if (node.selected) return 'var(--accent)';
-  return node.type === 'device'
-    ? 'var(--text-3)'
-    : `var(--annotation-${node.data.annotation.color})`;
-};
-
-const minimapClass = (node: CanvasNode) => `minimap-${node.type}`;
-
-function MinimapNode({ x, y, width, height, color, selected, className }: MiniMapNodeProps) {
-  return (
-    <rect
-      className={cn('react-flow__minimap-node', className, selected && 'selected')}
-      x={x}
-      y={y}
-      width={width}
-      height={height}
-      rx={10}
-      style={{ fill: color }}
-    />
-  );
 }
 
 function useNodes(): CanvasNode[] {
@@ -415,21 +389,9 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
         <Panel position="top-center">
           <Toolbar />
         </Panel>
-        <Panel position="bottom-right" style={{ marginRight: MINIMAP_SIZE.width + 20 }}>
+        <Panel position="bottom-right">
           <ZoomControls />
         </Panel>
-        <MiniMap
-          position="bottom-right"
-          ariaLabel="Minimap"
-          pannable
-          zoomable
-          nodeColor={minimapColor}
-          nodeClassName={minimapClass}
-          nodeComponent={MinimapNode}
-          maskStrokeWidth={1.5}
-          offsetScale={12}
-          style={MINIMAP_SIZE}
-        />
       </ReactFlow>
     </div>
   );

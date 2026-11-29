@@ -95,7 +95,7 @@ const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 let leftCard = 0;
 
 // Keeps fitted devices, and the labels under them, clear of the tool bar above, of any card on the
-// left, and of the minimap, zoom controls and tool hint along the bottom.
+// left, and of the zoom controls and tool hint along the bottom.
 export function fitOptions() {
   const card = (mounted?.element.clientWidth ?? 0) >= 960 ? leftCard : 0;
   return {

@@ -31,20 +31,10 @@
 .tracer-canvas .react-flow {
   --xy-selection-background-color: color-mix(in oklab, var(--accent) 8%, transparent);
   --xy-selection-border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
-  --xy-minimap-background-color: var(--surface-1);
-  --xy-minimap-mask-background-color: color-mix(in oklab, var(--surface-0) 65%, transparent);
-  --xy-minimap-mask-stroke-color: color-mix(in oklab, var(--accent) 70%, transparent);
-  --xy-minimap-node-background-color: var(--text-3);
 }
 
 .tracer-canvas .react-flow__panel {
   margin: 12px;
-}
-
-.tracer-canvas .react-flow__minimap {
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-pop);
 }
 
 .tracer-canvas .react-flow__pane.selection {
@@ -660,22 +650,4 @@
 
 .draw-preview[data-tool='ellipse'] {
   border-radius: 50%;
-}
-
-/* The minimap shows annotations faintly, so devices stay what it is about. */
-
-.tracer-canvas .react-flow__minimap-node.minimap-area {
-  opacity: 0.22;
-}
-
-.tracer-canvas .react-flow__minimap-node.minimap-note,
-.tracer-canvas .react-flow__minimap-node.minimap-text {
-  opacity: 0.45;
-}
-
-.tracer-canvas .react-flow__minimap-node.minimap-shape {
-  fill: none !important;
-  stroke: var(--text-3);
-  stroke-width: 6px;
-  opacity: 0.4;
 }
