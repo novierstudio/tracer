@@ -190,19 +190,22 @@ test.describe('at 1366×768', () => {
     await expect(sidebar).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('tracer.layout.bottom'))).toBeNull();
 
-    // The sidebar runs the full height on the right; the strip spans only the canvas.
+    // The left device palette and right sidebar flank the full-height canvas.
     const side = (await sidebar.boundingBox())!;
     const canvasBox = (await canvas(page).boundingBox())!;
     const stripBox = (await strip.boundingBox())!;
-    expect(side.x + side.width).toBe(1366);
+    expect(stripBox.x).toBe(0);
+    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(canvasBox.x + 1);
     expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(side.x + 1);
-    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(side.x + 1);
-    expect(side.y).toBeLessThan(canvasBox.y + 1);
-    expect(side.y + side.height).toBeGreaterThan(stripBox.y + stripBox.height - 1);
+    expect(side.x + side.width).toBe(1366);
+    expect(stripBox.y).toBe(canvasBox.y);
+    expect(side.y).toBe(canvasBox.y);
+    expect(stripBox.height).toBe(canvasBox.height);
+    expect(side.height).toBe(canvasBox.height);
     await expect(strip).toBeInViewport({ ratio: 1 });
     await expect(sidebar.getByRole('tab', { name: 'Events' })).toBeInViewport();
-    const categories = strip.getByRole('listbox', { name: 'Device categories' });
-    expect(await categories.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await page.getByRole('separator', { name: 'Resize device palette' }).press('ArrowRight');
+    expect((await strip.boundingBox())!.width).toBeCloseTo(stripBox.width + 16, 0);
 
     // Dragging the left edge widens it, and the width survives a reload.
     const edge = (await page.getByRole('separator', { name: 'Resize sidebar' }).boundingBox())!;

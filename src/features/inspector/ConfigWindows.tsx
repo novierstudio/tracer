@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { annotationLabel } from '@/features/canvas/annotations';
+import { canvasBounds } from '@/features/canvas/controller';
 import { useMediaQuery } from '@/app/useMediaQuery';
 import type { Topology } from '@/model';
 import { useEditor } from '@/model/react';
-import { FloatingWindow } from '@/ui/floating-window';
+import { FloatingWindow, type Bounds } from '@/ui/floating-window';
 import { AnnotationInspector } from './AnnotationInspector';
 import { DeviceInspector } from './DeviceInspector';
 import './devHandle';
@@ -21,7 +22,15 @@ import {
 
 const PHONE_QUERY = '(max-width: 639px)';
 
-function WindowContent({ win, topology }: { win: ConfigWindow; topology: Topology }) {
+function WindowContent({
+  win,
+  topology,
+  bounds,
+}: {
+  win: ConfigWindow;
+  topology: Topology;
+  bounds: Bounds;
+}) {
   const { target } = win;
   if (target.kind === 'device') {
     const device = topology.devices[target.id];
@@ -33,7 +42,7 @@ function WindowContent({ win, topology }: { win: ConfigWindow; topology: Topolog
       </>
     );
     return (
-      <Frame win={win} title={title}>
+      <Frame win={win} title={title} bounds={bounds}>
         <DeviceInspector
           device={device}
           topology={topology}
@@ -56,7 +65,7 @@ function WindowContent({ win, topology }: { win: ConfigWindow; topology: Topolog
       </>
     );
     return (
-      <Frame win={win} title={title}>
+      <Frame win={win} title={title} bounds={bounds}>
         <LinkInspector link={link} topology={topology} />
       </Frame>
     );
@@ -64,19 +73,48 @@ function WindowContent({ win, topology }: { win: ConfigWindow; topology: Topolog
   const annotation = topology.annotations[target.id];
   if (!annotation) return null;
   return (
-    <Frame win={win} title={annotationLabel(annotation)}>
+    <Frame win={win} title={annotationLabel(annotation)} bounds={bounds}>
       <AnnotationInspector annotation={annotation} />
     </Frame>
   );
 }
 
+function useCanvasBounds(): Bounds {
+  const [bounds, setBounds] = useState<Bounds>(canvasBounds);
+  useEffect(() => {
+    const update = () => {
+      const next = canvasBounds();
+      setBounds((prev) =>
+        prev.left === next.left &&
+        prev.top === next.top &&
+        prev.right === next.right &&
+        prev.bottom === next.bottom
+          ? prev
+          : next,
+      );
+    };
+    update();
+    window.addEventListener('resize', update);
+    const canvas = document.querySelector('[aria-label="Canvas"]');
+    const observer = canvas ? new ResizeObserver(update) : undefined;
+    if (canvas && observer) observer.observe(canvas);
+    return () => {
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, []);
+  return bounds;
+}
+
 function Frame({
   win,
   title,
+  bounds,
   children,
 }: {
   win: ConfigWindow;
   title: ReactNode;
+  bounds: Bounds;
   children: ReactNode;
 }) {
   const fill = useMediaQuery(PHONE_QUERY);
@@ -87,6 +125,7 @@ function Frame({
       title={title}
       rect={win.rect}
       minSize={MIN_SIZES[win.target.kind]}
+      bounds={bounds}
       z={win.z}
       fill={fill}
       focusRequest={win.opened}
@@ -103,10 +142,11 @@ function Frame({
 export function ConfigWindows() {
   const windows = useWindows();
   const topology = useEditor((state) => state.topology);
+  const bounds = useCanvasBounds();
   return (
     <div className="pointer-events-none fixed inset-0 z-30">
       {windows.map((win) => (
-        <WindowContent key={win.target.id} win={win} topology={topology} />
+        <WindowContent key={win.target.id} win={win} topology={topology} bounds={bounds} />
       ))}
     </div>
   );

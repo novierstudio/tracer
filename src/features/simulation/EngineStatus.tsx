@@ -10,7 +10,10 @@ const LABEL: Record<EngineState, string> = {
 export function EngineStatus() {
   const state = useEngine();
   return (
-    <span role="status" className="max-sm:hidden">
+    <span
+      role="status"
+      className={state === 'ready' ? 'sr-only' : 'text-2xs text-fg-3 max-md:hidden'}
+    >
       {LABEL[state]}
     </span>
   );

@@ -390,7 +390,7 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
       >
         <TrafficOverlay />
         <DrawLayer />
-        <Panel position="top-center">
+        <Panel position="bottom-center" className="bottom-11! @[760px]:bottom-0!">
           <Toolbar />
         </Panel>
         <Panel position="bottom-right">
@@ -429,7 +429,7 @@ export default function CanvasFlow({ element, children }: CanvasFlowProps) {
     <ReactFlowProvider>
       <Flow element={element} />
       <EmptyCanvasHint />
-      <div className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex flex-col items-center gap-2 px-4 *:pointer-events-auto">
+      <div className="pointer-events-none absolute inset-x-0 bottom-28 z-10 flex flex-col items-center gap-2 px-4 @[760px]:bottom-16 *:pointer-events-auto">
         <ToolHint />
         {children}
       </div>

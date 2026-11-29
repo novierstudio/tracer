@@ -58,15 +58,14 @@ function SimulationEvents() {
       <Timeline />
       {empty ? (
         <div className={cn(emptyClass, 'flex-1')}>
+          <span className="mb-1 flex size-9 items-center justify-center rounded-full border border-line bg-surface-2 text-fg-2">
+            <MailIcon className="size-4" aria-hidden="true" />
+          </span>
           <p className="font-medium text-fg-1">No packets yet</p>
           <p>
-            Add a simple PDU, or ping from a device, then step forward with → or press Play. Each
-            hop shows up here and moves on the canvas.
+            Click <span className="font-medium text-fg-1">Add simple PDU</span> above, or ping from
+            a device, then step forward with → or press Play.
           </p>
-          <Button size="sm" className="mt-2" onClick={simulation.startPdu}>
-            <MailIcon />
-            Add simple PDU
-          </Button>
         </div>
       ) : (
         // The sidebar is narrow, so an opened packet stacks under the list rather than beside it.
@@ -128,7 +127,7 @@ export function SidePanel({ onCollapse, collapseShortcut }: SidePanelProps) {
         activationMode="manual"
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="flex h-10 shrink-0 items-center gap-2 px-2">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-2">
           <TabsList>
             <TabsTrigger value="events">
               <ListIcon />

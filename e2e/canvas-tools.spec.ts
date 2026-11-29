@@ -67,7 +67,7 @@ test('auto-layout rearranges the lab and one undo puts every device back', async
   await openLab(page);
   const before = await positions(page);
 
-  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByLabel('Auto-layout').click();
+  await page.getByRole('toolbar', { name: 'Zoom' }).getByLabel('Auto-layout').click();
   await expect.poll(async () => (await positions(page)).SW1!.y).not.toBe(before.SW1!.y);
   // Wait for the slide to settle before undoing it.
   let settled = await positions(page);

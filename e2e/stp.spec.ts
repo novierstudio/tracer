@@ -40,7 +40,7 @@ async function openTriangle(page: Page) {
     (window as unknown as DevWindow).__TRACER_DEV__ = true;
   });
   await page.goto('./');
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await page.evaluate((topology) => {
     (window as unknown as DevWindow).tracer.loadLab(topology);
   }, TRIANGLE);
@@ -99,7 +99,7 @@ test('a lab pings within seconds of loading, and Lab settings switches it to the
     (window as unknown as DevWindow).__TRACER_DEV__ = true;
   });
   await page.goto('./');
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
 
   // No fast-forward: the clock runs at 1x, and PC1 pings PC2 until a reply comes back.
   const elapsed = await page.evaluate(

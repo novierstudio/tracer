@@ -163,7 +163,7 @@ export function Timeline() {
     <div
       role="toolbar"
       aria-label="Simulation timeline"
-      className="flex shrink-0 flex-col gap-1.5 border-y border-line px-2 py-1.5"
+      className="flex shrink-0 flex-col gap-1.5 border-b border-line px-2 py-1.5"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Transport />

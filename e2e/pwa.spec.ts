@@ -40,7 +40,7 @@ test('after one visit, works with the network off: restores, opens and pings', a
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await expect(page.getByRole('textbox', { name: 'Lab name' })).toHaveValue('Ping');
   await expect(page.locator('.react-flow__node .device-hostname').first()).toBeVisible();
   // The engine starts again after the reload, so spanning tree converges again.

@@ -25,7 +25,7 @@ async function openSample(page: Page, name: string) {
     (window as unknown as DevWindow).__TRACER_DEV__ = true;
   });
   await page.goto('./');
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await page.evaluate((topology) => {
     (window as unknown as StoreWindow).tracer.loadLab(topology);
   }, sample(name));

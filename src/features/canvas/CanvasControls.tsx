@@ -2,12 +2,12 @@ import { useStore } from '@xyflow/react';
 import {
   CableIcon,
   CircleAlertIcon,
+  GitForkIcon,
   MinusIcon,
   MousePointer2Icon,
   PlusIcon,
   ScanIcon,
   TagIcon,
-  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
@@ -88,7 +88,6 @@ function ArrangeButtons({ count }: { count: number }) {
       {ALIGN_EDGES.map((edge) => (
         <ToolButton
           key={edge}
-          side="bottom"
           label={ALIGN_LABELS[edge].title}
           icon={ALIGN_LABELS[edge].icon}
           onClick={() => align(edge)}
@@ -98,7 +97,6 @@ function ArrangeButtons({ count }: { count: number }) {
       {(['horizontal', 'vertical'] as const).map((axis) => (
         <ToolButton
           key={axis}
-          side="bottom"
           label={
             count < 3
               ? `${DISTRIBUTE_LABELS[axis].title} (select 3 or more)`
@@ -139,12 +137,11 @@ export function Toolbar() {
   const drawing = useCanvasUi((state) => state.drawing);
   const cable = useCableTool((state) => state.cable);
   const selected = useEditor((state) => state.selection.devices.length);
-  const devices = useEditor((state) => Object.keys(state.topology.devices).length);
   return (
     <div
       role="toolbar"
       aria-label="Canvas tools"
-      className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-1 p-1 shadow-pop"
+      className="flex items-center gap-0.5 rounded-lg border border-line-strong/80 bg-surface-1/90 p-1 shadow-pop backdrop-blur-md"
     >
       <ToolButton
         label="Select"
@@ -164,13 +161,6 @@ export function Toolbar() {
       {TOOLBAR_ANNOTATIONS.map((tool) => (
         <AnnotationButton key={tool} tool={tool} drawing={drawing === tool} />
       ))}
-      <Divider />
-      <ToolButton
-        label="Auto-layout"
-        icon={WorkflowIcon}
-        disabled={devices < 2}
-        onClick={autoLayoutAndFit}
-      />
       {!cabling && selected >= 2 && (
         <>
           <Divider />
@@ -196,11 +186,12 @@ export function Toolbar() {
 export function ZoomControls() {
   const zoom = useStore((state) => state.transform[2]);
   const portLabels = usePortLabels();
+  const devices = useEditor((state) => Object.keys(state.topology.devices).length);
   return (
     <div
       role="toolbar"
       aria-label="Zoom"
-      className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-1 p-0.5 shadow-pop"
+      className="flex items-center gap-0.5 rounded-lg border border-line-strong/80 bg-surface-1/90 p-0.5 shadow-pop backdrop-blur-md"
     >
       <ToolButton
         label="Zoom out"
@@ -226,6 +217,12 @@ export function ZoomControls() {
         icon={TagIcon}
         pressed={portLabels}
         onClick={togglePortLabels}
+      />
+      <ToolButton
+        label="Auto-layout"
+        icon={GitForkIcon}
+        disabled={devices < 2}
+        onClick={autoLayoutAndFit}
       />
     </div>
   );

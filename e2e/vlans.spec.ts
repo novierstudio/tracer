@@ -147,7 +147,7 @@ async function openLab(page: Page) {
     (window as unknown as DevWindow).__TRACER_DEV__ = true;
   });
   await page.goto('./');
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await page.evaluate((topology) => {
     const { tracer } = window as unknown as DevWindow;
     tracer.loadLab(topology);

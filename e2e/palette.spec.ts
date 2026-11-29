@@ -96,6 +96,8 @@ test('a strip device is keyboard-focusable and a click adds it mid-view', async 
   await strip.getByRole('option', { name: 'Switches' }).click();
 
   await strip.getByRole('searchbox', { name: 'Search devices' }).focus();
+  // Search sits above the category listbox, so two Tabs reach the first device tile.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   const first = strip.getByRole('listitem').first();
   await expect(first).toBeFocused();

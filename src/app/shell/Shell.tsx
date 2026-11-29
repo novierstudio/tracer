@@ -18,14 +18,10 @@ import { useSimulation } from '@/features/simulation/store';
 import { Button } from '@/ui/button';
 import { editorStore } from '@/model/store';
 import { Kbd } from '@/ui/kbd';
-import { readJson, safeStorage } from '../storage';
 import { HelpDialogs, type HelpDialog } from './HelpDialogs';
 import { formatShortcut, matchShortcut, SHORTCUTS, type ShortcutId } from './shortcuts';
-import { Sidebar, useSidebar } from './Sidebar';
-import { StatusBar } from './StatusBar';
+import { Sidebar, usePaletteSidebar, useSidebar } from './Sidebar';
 import { TopBar, type Mode } from './TopBar';
-
-const STRIP_KEY = 'tracer.layout.deviceStrip';
 
 // Enter on a button or link presses it, so it opens a config window only from the canvas itself.
 const isControl = (target: EventTarget | null) =>
@@ -45,15 +41,7 @@ export function Shell() {
   const [commandsOpen, setCommandsOpen] = useState(false);
 
   const sidebar = useSidebar();
-  const [stripOpen, setStripOpen] = useState(
-    () => readJson(STRIP_KEY, (value) => (typeof value === 'boolean' ? value : undefined)) ?? true,
-  );
-
-  const showStrip = (open: boolean) => {
-    setStripOpen(open);
-    safeStorage.setItem(STRIP_KEY, JSON.stringify(open));
-  };
-  const toggleStrip = () => showStrip(!stripOpen);
+  const palette = usePaletteSidebar();
 
   const changeMode = (next: Mode) => {
     simulation.setMode(next);
@@ -74,7 +62,7 @@ export function Shell() {
       save: () => void fileSession.save(),
       saveAs: () => void fileSession.saveAs(),
       open: () => void fileSession.open(),
-      togglePalette: panelAction(() => showStrip(true), toggleStrip),
+      togglePalette: panelAction(() => palette.setOpen(true), palette.toggle),
       toggleSidebar: panelAction(() => sidebar.setOpen(true), sidebar.toggle),
       focusMode: () => setFocus((on) => !on),
       toggleMode: () => changeMode(mode === 'realtime' ? 'simulation' : 'realtime'),
@@ -112,27 +100,30 @@ export function Shell() {
           onOpenHelp={setHelp}
           onOpenCommands={() => setCommandsOpen(true)}
           panels={{
-            palette: { id: 'togglePalette', open: stripOpen, onToggle: toggleStrip },
+            palette: { id: 'togglePalette', open: palette.open, onToggle: palette.toggle },
             sidebar: { id: 'toggleSidebar', open: sidebar.open, onToggle: sidebar.toggle },
           }}
         />
       </div>
-      {/* The strip spans the canvas's width; the sidebar runs from the top bar to the status bar. */}
+      {/* Both sidebars span top-bar to viewport bottom beside the full-height canvas. */}
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
-            <Canvas fullscreen={focus}>
-              {focus && (
-                <Button size="sm" className="shadow-pop" onClick={() => setFocus(false)}>
-                  <MinimizeIcon />
-                  Exit focus mode
-                  <Kbd className="-mr-1">{formatShortcut('focusMode')}</Kbd>
-                </Button>
-              )}
-            </Canvas>
-            <OnboardingLayer />
-          </div>
-          {stripOpen && <DeviceStrip inert={focus} />}
+        <Sidebar sidebar={palette} side="left" inert={focus}>
+          <DeviceStrip
+            onCollapse={() => palette.setOpen(false)}
+            collapseShortcut={formatShortcut('togglePalette')}
+          />
+        </Sidebar>
+        <div className="relative min-w-0 flex-1">
+          <Canvas fullscreen={focus}>
+            {focus && (
+              <Button size="sm" className="shadow-pop" onClick={() => setFocus(false)}>
+                <MinimizeIcon />
+                Exit focus mode
+                <Kbd className="-mr-1">{formatShortcut('focusMode')}</Kbd>
+              </Button>
+            )}
+          </Canvas>
+          <OnboardingLayer />
         </div>
         <Sidebar sidebar={sidebar} inert={focus}>
           <SidePanel
@@ -141,7 +132,6 @@ export function Shell() {
           />
         </Sidebar>
       </div>
-      <StatusBar mode={mode} onOpenHelp={setHelp} inert={focus} />
 
       <ConfigWindows />
       <HelpDialogs open={help} onOpenChange={setHelp} />

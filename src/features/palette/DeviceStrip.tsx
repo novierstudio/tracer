@@ -1,4 +1,4 @@
-import { SearchIcon } from 'lucide-react';
+import { PanelLeftCloseIcon, SearchIcon } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   CATEGORY_LABELS,
@@ -12,7 +12,9 @@ import {
 } from '@/devices/catalog';
 import { DeviceSprite } from '@/devices/icons';
 import { placeDevice } from '@/features/canvas/controller';
+import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
+import { Tooltip } from '@/ui/tooltip';
 import { useCarry } from './carry';
 
 type Entry = { model: DeviceModel; summary: string; haystack: string };
@@ -73,7 +75,7 @@ function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
       onClick={add}
       onKeyDown={onKeyDown}
       {...carry.handlers}
-      className="flex w-[76px] shrink-0 cursor-grab touch-pan-x flex-col items-center gap-1 rounded-md px-1 pt-1 pb-1.5 transition-colors outline-none select-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="flex w-full cursor-grab touch-pan-y flex-col items-center gap-1 rounded-lg border border-transparent px-1 pt-1.5 pb-1.5 transition-colors outline-none select-none hover:border-line hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <span className="flex size-10 items-center justify-center">
         <DeviceSprite name={model.icon} loading="lazy" className="size-10" />
@@ -123,14 +125,14 @@ function CategoryList({
       role="listbox"
       aria-label="Device categories"
       onKeyDown={onKeyDown}
-      className="w-44 shrink-0 overflow-y-auto overscroll-contain border-r border-line py-1 max-sm:w-36"
+      className="w-36 shrink-0 overflow-y-auto overscroll-contain border-r border-line py-1"
     >
       {GROUPS.map((group, index) => (
         <div key={group.label} role="group" aria-labelledby={`${id}-${index}`}>
           <div
             id={`${id}-${index}`}
             role="presentation"
-            className="px-3 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wide text-fg-3 uppercase"
+            className="px-3 pt-1 pb-0.5 text-[10px] font-semibold tracking-wide text-fg-3 uppercase"
           >
             {group.label}
           </div>
@@ -142,7 +144,7 @@ function CategoryList({
               aria-selected={category === value}
               tabIndex={category === current ? 0 : -1}
               onClick={() => onChange(category)}
-              className="mx-1 flex h-7 cursor-default items-center gap-2 rounded-md px-1.5 text-xs text-fg-1 outline-none select-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 aria-selected:bg-accent/12 aria-selected:font-medium aria-selected:text-accent-text"
+              className="mx-1 flex h-6.5 cursor-default items-center gap-2 rounded-md border border-transparent px-1.5 text-xs text-fg-1 outline-none select-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 aria-selected:border-accent/20 aria-selected:bg-accent/12 aria-selected:font-medium aria-selected:text-accent-text"
             >
               <DeviceSprite name={icon} className="size-6 shrink-0" />
               <span className="truncate">{CATEGORY_LABELS[category]}</span>
@@ -154,13 +156,13 @@ function CategoryList({
   );
 }
 
-type DeviceStripProps = { inert?: boolean };
+type DeviceStripProps = { inert?: boolean; onCollapse: () => void; collapseShortcut: string };
 
 /**
- * The device box along the bottom of the canvas, as Packet Tracer lays it out: category buttons on
- * the left and the chosen category's models in a row beside them, with search over the catalog.
+ * The collapsible left device palette: header with collapse control, catalog search, category
+ * listbox on the left, and a responsive multi-column grid of device tiles on the right.
  */
-export function DeviceStrip({ inert }: DeviceStripProps) {
+export function DeviceStrip({ inert, onCollapse, collapseShortcut }: DeviceStripProps) {
   const [category, setCategory] = useState<DeviceCategory>(CATEGORIES[0]!.category);
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
@@ -172,43 +174,64 @@ export function DeviceStrip({ inert }: DeviceStripProps) {
     <aside
       aria-label="Device palette"
       inert={inert}
-      className="flex h-30 shrink-0 border-t border-line bg-surface-1"
+      className="flex min-h-0 flex-1 flex-col bg-surface-1"
     >
-      <CategoryList
-        value={searching ? null : category}
-        onChange={(next) => {
-          setCategory(next);
-          setQuery('');
-        }}
-      />
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-9 shrink-0 items-center gap-3 px-3">
-          <h2 className="truncate text-xs font-semibold text-fg-1 max-sm:sr-only">{title}</h2>
-          <div className="relative ml-auto w-48 min-w-0 max-sm:w-full">
-            <SearchIcon className="pointer-events-none absolute top-1.5 left-2 size-4 text-fg-3" />
-            <Input
-              type="search"
-              placeholder="Search devices"
-              aria-label="Search devices"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-7 pl-7 text-xs"
-            />
-          </div>
-        </header>
-        {searching && results.length === 0 ? (
-          <p className="px-3 pt-3 text-xs text-fg-3">
-            <span className="font-medium text-fg-2">No matching devices</span>. Try a device name, a
-            category or a port type such as “serial”.
-          </p>
-        ) : (
-          <ul aria-label={title} className="flex min-h-0 flex-1 gap-0.5 overflow-x-auto px-2 pb-1">
-            {shown.map((entry) => (
-              <DeviceTile key={entry.model.id} entry={entry} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
+        <span className="text-xs font-semibold text-fg-1">Devices</span>
+        <Tooltip label="Hide device palette" shortcut={collapseShortcut}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto shrink-0"
+            aria-label="Hide device palette"
+            onClick={onCollapse}
+          >
+            <PanelLeftCloseIcon />
+          </Button>
+        </Tooltip>
+      </div>
+      <div className="shrink-0 border-b border-line px-2 py-2">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute top-1.5 left-2 size-4 text-fg-3" />
+          <Input
+            type="search"
+            placeholder="Search devices"
+            aria-label="Search devices"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-7 pl-7 text-xs"
+          />
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <CategoryList
+          value={searching ? null : category}
+          onChange={(next) => {
+            setCategory(next);
+            setQuery('');
+          }}
+        />
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <h2 className="shrink-0 px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-fg-3 uppercase">
+            {title}
+          </h2>
+          {searching && results.length === 0 ? (
+            <p className="px-2.5 pt-1 text-xs text-fg-3">
+              <span className="font-medium text-fg-2">No matching devices</span>. Try a device
+              name, a category or a port type such as “serial”.
+            </p>
+          ) : (
+            <ul
+              aria-label={title}
+              className="grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] content-start gap-1 px-1.5 pb-2"
+            >
+              {shown.map((entry) => (
+                <DeviceTile key={entry.model.id} entry={entry} />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </aside>
   );
 }

@@ -75,7 +75,7 @@ test('imports a Packet Tracer file in a worker, after showing its report', async
   await report.getByRole('button', { name: 'Open lab' }).click();
   await expect(report).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Lab name' })).toHaveValue('pt8.2-vtp-lab');
-  await expect(page.getByRole('contentinfo')).toContainText('3 devices · 2 links');
+  await expect(page.locator('.react-flow__node-device')).toHaveCount(3);
   const devices = await page.evaluate(() =>
     Object.values(
       (window as unknown as TestWindow).tracer.editorStore.getState().topology.devices,
@@ -90,7 +90,7 @@ test('Cancel on the report keeps the current lab', async ({ page }) => {
   await report.getByRole('button', { name: 'Cancel' }).click();
   await expect(report).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Lab name' })).toHaveValue('Untitled lab');
-  await expect(page.getByRole('contentinfo')).toContainText('Empty lab');
+  await expect(page.locator('.react-flow__node-device')).toHaveCount(0);
 });
 
 test('explains that a garbage file is not a Packet Tracer file', async ({ page }) => {

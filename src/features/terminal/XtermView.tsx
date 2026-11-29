@@ -4,7 +4,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import type { Tty } from './tty';
 
-const FONT_FAMILY = '"JetBrains Mono Variable", ui-monospace, monospace';
+const FONT_FAMILY = 'Consolas, "JetBrains Mono Variable", ui-monospace, monospace';
 const FONT_SIZE = 13;
 
 function themeFrom(element: Element): ITheme {

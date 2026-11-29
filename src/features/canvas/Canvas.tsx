@@ -54,7 +54,7 @@ export function Canvas({ fullscreen, children }: CanvasProps) {
         if (!canvas.contains(document.activeElement)) canvas.focus({ preventScroll: true });
       }}
       className={cn(
-        'tracer-canvas overflow-hidden bg-surface-0 outline-none',
+        '@container tracer-canvas overflow-hidden bg-surface-0 outline-none',
         fullscreen ? 'fixed inset-0 z-30' : 'relative h-full',
       )}
     >

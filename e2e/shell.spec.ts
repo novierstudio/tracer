@@ -6,7 +6,6 @@ const regions = (page: Page) => ({
   palette: page.getByRole('complementary', { name: 'Device palette' }),
   canvas: page.getByRole('main', { name: 'Canvas' }),
   sidebar: page.getByRole('region', { name: 'Sidebar' }),
-  statusBar: page.getByRole('contentinfo'),
 });
 
 test.describe('desktop shell', () => {
@@ -17,10 +16,20 @@ test.describe('desktop shell', () => {
     const r = regions(page);
 
     await expect(page).toHaveTitle('Tracer');
-    for (const region of [r.topBar, r.palette, r.canvas, r.statusBar]) {
+    for (const region of [r.topBar, r.palette, r.canvas]) {
       await expect(region).toBeVisible();
     }
+    await expect(page.getByRole('contentinfo')).toHaveCount(0);
     await expect(r.sidebar).toBeHidden();
+
+    const paletteBox = (await r.palette.boundingBox())!;
+    expect(paletteBox.x).toBe(0);
+    expect(paletteBox.height).toBeGreaterThan(600);
+
+    await r.palette.getByRole('button', { name: 'Hide device palette' }).click();
+    await expect(r.palette).toBeHidden();
+    await page.getByRole('button', { name: 'Toggle device palette' }).click();
+    await expect(r.palette).toBeVisible();
 
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
     await expect(r.sidebar).toBeVisible();
@@ -29,11 +38,10 @@ test.describe('desktop shell', () => {
     expect(box.height).toBeGreaterThan(600);
   });
 
-  test('keeps the Cisco disclaimer one click away', async ({ page }) => {
+  test('keeps the Cisco disclaimer in the app menu', async ({ page }) => {
     await page.goto('./');
-    await regions(page)
-      .statusBar.getByRole('button', { name: /not affiliated/i })
-      .click();
+    await page.getByRole('button', { name: 'Tracer menu' }).click();
+    await page.getByRole('menuitem', { name: 'About Tracer' }).click();
     await expect(page.getByRole('dialog', { name: 'About Tracer' })).toContainText(
       /not affiliated with or endorsed by Cisco/,
     );
@@ -91,7 +99,6 @@ test.describe('desktop shell', () => {
       'true',
     );
     await expect(regions(page).sidebar).toBeVisible();
-    await expect(regions(page).statusBar).toContainText('Simulation');
   });
 });
 
@@ -161,24 +168,24 @@ test.describe('phone', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test('has no horizontal scroll, scrolls the device strip inside itself and opens config full screen', async ({
+  test('has no horizontal scroll, opens both panels as collapsible sheets and opens config full screen', async ({
     page,
   }) => {
     await openLab(page);
     const r = regions(page);
 
     await expect(r.canvas).toBeVisible();
-    await expect(r.palette).toBeVisible();
+    await expect(r.palette).toBeHidden();
     expect(await horizontalOverflow(page)).toBe(0);
-    const models = r.palette.getByRole('list', { name: 'Routers' });
-    expect(await models.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
 
     const paletteToggle = page.getByRole('button', { name: 'Toggle device palette' });
     await paletteToggle.click();
-    await expect(r.palette).toBeHidden();
-    await paletteToggle.click();
     await expect(r.palette).toBeVisible();
+    expect(await r.palette.boundingBox()).toMatchObject({ x: 0, width: 390 });
+    await expect(r.palette.getByRole('list', { name: 'Routers' })).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
+    await r.palette.getByRole('button', { name: 'Hide device palette' }).click();
+    await expect(r.palette).toBeHidden();
 
     // The sidebar is a sheet over the canvas, under the top bar, whose toggle closes it again.
     const sidebarToggle = page.getByRole('button', { name: 'Toggle sidebar' });

@@ -44,7 +44,7 @@ test('reloading a lab with identical device ids and createdAt resets consoles, w
     (window as unknown as ExtraDevWindow).__TRACER_DEV__ = true;
   });
   await gotoCanvas(page);
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await page.evaluate((lab) => (window as unknown as ExtraDevWindow).tracer.loadLab(lab), ROUTED_LAB);
   await fastForward(page);
 
@@ -94,7 +94,7 @@ test('roaming a wireless DHCP laptop between access points drops the old lease a
     (window as unknown as ExtraDevWindow).__TRACER_DEV__ = true;
   });
   await gotoCanvas(page);
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
 
   const wirelessRouter = (
     id: string,
@@ -187,7 +187,7 @@ test('sidebar Terminal handles powered-off PCs, stops running host jobs, and sho
     (window as unknown as ExtraDevWindow).__TRACER_DEV__ = true;
   });
   await gotoCanvas(page);
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
 
   const lab = {
     ...ROUTED_LAB,
@@ -239,7 +239,7 @@ test('toggling Simulation mode while Realtime batches stream leaves Simulation p
     (window as unknown as ExtraDevWindow).__TRACER_DEV__ = true;
   });
   await gotoCanvas(page);
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   await page.evaluate((lab) => (window as unknown as ExtraDevWindow).tracer.loadLab(lab), ROUTED_LAB);
 
   // Power off PC1 so a ping fails synchronously inside startProbe.

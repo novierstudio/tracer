@@ -1,9 +1,9 @@
 import {
   ChevronDownIcon,
-  GalleryHorizontalIcon,
   InfoIcon,
   KeyboardIcon,
   LayoutGridIcon,
+  PanelLeftIcon,
   PanelRightIcon,
   PlayIcon,
   RadioIcon,
@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { FileMenuItems } from '@/features/files/FileMenuItems';
+import { SaveStatus } from '@/features/files/SaveStatus';
 import { fileSession } from '@/features/files/session';
 import { ShareButton } from '@/features/files/ShareDialogs';
 import { onboarding } from '@/features/onboarding/store';
 import { LabSettingsMenuItem } from '@/features/settings/LabSettings';
+import { EngineStatus } from '@/features/simulation/EngineStatus';
 import { ShowTrafficToggle } from '@/features/simulation/ShowTrafficToggle';
 import { Button } from '@/ui/button';
 import {
@@ -51,7 +53,7 @@ const MODE_OPTIONS = [
 ] as const;
 
 const PANEL_ICONS = {
-  togglePalette: GalleryHorizontalIcon,
+  togglePalette: PanelLeftIcon,
   toggleSidebar: PanelRightIcon,
 } as const satisfies Partial<Record<ShortcutId, unknown>>;
 
@@ -127,7 +129,7 @@ function FileName() {
         const commit = shortcut && SHORTCUTS[shortcut].inTextFields;
         if (e.key === 'Enter' || e.key === 'Escape' || commit) e.currentTarget.blur();
       }}
-      className="h-7 w-44 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 text-sm text-fg-1 outline-none hover:border-line focus-visible:border-accent focus-visible:bg-surface-1 focus-visible:outline-none max-sm:flex-1"
+      className="h-7 w-56 min-w-28 truncate rounded-md border border-transparent bg-transparent px-1.5 text-sm font-medium text-fg-1 outline-none hover:border-line focus-visible:border-accent focus-visible:bg-surface-1 focus-visible:outline-none max-sm:w-auto max-sm:flex-1 lg:w-64"
     />
   );
 }
@@ -180,6 +182,10 @@ export function TopBar({ mode, onModeChange, panels, onOpenHelp, onOpenCommands 
         </span>
         <FileName />
         <HistoryButtons />
+        <span className="text-2xs text-fg-3 max-xl:hidden">
+          <SaveStatus />
+        </span>
+        <EngineStatus />
       </div>
 
       <Tooltip label="Switch mode" shortcut={formatShortcut('toggleMode')}>

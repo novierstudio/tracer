@@ -237,6 +237,7 @@ test('filtering out ARP hides its rows and its chips, and clicking a row pans to
 
   // Zoomed in on R1, the first row's packet (PC1 to SW1) is off to the left: the click pans to it.
   const zoom = page.getByRole('toolbar', { name: 'Zoom' });
+  await zoom.getByRole('button', { name: 'Fit view' }).click();
   await expect(async () => {
     await zoom.getByRole('button', { name: 'Zoom in' }).click();
     const label = await zoom

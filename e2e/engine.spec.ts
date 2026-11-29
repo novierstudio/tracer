@@ -13,7 +13,7 @@ test('the simulation worker boots from the /tracer/ base and streams its first b
 
   await page.goto('./');
 
-  await expect(page.getByRole('contentinfo').getByRole('status')).toHaveText('Engine ready');
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Engine ready');
   expect(workers).toEqual([expect.stringMatching(/^\/tracer\/assets\/sim\.worker-[\w-]+\.js$/)]);
   expect(errors).toEqual([]);
 });
