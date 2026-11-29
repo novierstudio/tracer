@@ -22,9 +22,17 @@ export function createHostPromptRegistry(
   remote?: () => RemoteStack,
 ): HostPromptRegistry {
   const ttys = new Map<DeviceId, HostTty>();
-  store.subscribe(({ topology }) => {
+  let generation = store.getState().generation;
+  store.subscribe(({ topology, generation: nextGeneration }) => {
+    if (nextGeneration !== generation) {
+      generation = nextGeneration;
+      for (const tty of ttys.values()) tty.stop();
+      ttys.clear();
+      return;
+    }
     for (const [id, tty] of ttys) {
-      if (id in topology.devices) continue;
+      const device = topology.devices[id];
+      if (device?.powered) continue;
       tty.stop();
       ttys.delete(id);
     }
@@ -39,7 +47,10 @@ export function createHostPromptRegistry(
     get(id) {
       const open = ttys.get(id);
       if (open) return open;
-      if (!isHostDevice(store.getState().topology.devices[id])) return undefined;
+      const device = store.getState().topology.devices[id];
+      if (!isHostDevice(device) || !device.powered || (device.kind === 'pc' && device.config.iot)) {
+        return undefined;
+      }
       const saveFile = (file: StoredFile) => void saveHostFile(store, id, file);
       const shell = hostShell({ host: host(id), backend, saveFile, ...(remote && { remote }) });
       const tty = createHostTty(shell);

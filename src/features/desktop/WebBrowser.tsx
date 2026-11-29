@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DeviceId, Ipv4Address } from '@/model';
+import { editorStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { cn } from '@/ui/cn';
 import type { BrowseTarget, FetchEvent, FetchFailure, HostBackend, HttpResponse } from './backend';
@@ -26,6 +27,10 @@ type Settled = Exclude<Load, { kind: 'loading' }>;
 
 // Each host's last address and page, so coming back to the browser finds them.
 const visited = new Map<DeviceId, { url: string; load: Settled }>();
+
+editorStore.subscribe((state, previous) => {
+  if (state.generation !== previous.generation) visited.clear();
+});
 
 const isHtml = (response: HttpResponse) => /^\s*text\/html\b/i.test(response.contentType);
 

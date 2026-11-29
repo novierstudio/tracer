@@ -84,6 +84,8 @@ export function receiveBatch(
   state: SimulationState,
   batch: SimEventBatch,
 ): Partial<SimulationState> {
+  // Ignore in-flight batches produced before the worker processed a mode switch.
+  if (batch.mode !== state.mode) return {};
   const status = {
     playing: batch.playing,
     now: batch.now,

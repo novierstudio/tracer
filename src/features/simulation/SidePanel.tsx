@@ -1,11 +1,18 @@
-import { ListIcon, MailIcon, PanelRightCloseIcon, PlayIcon, TerminalIcon } from 'lucide-react';
+import {
+  ListIcon,
+  MailIcon,
+  PanelRightCloseIcon,
+  PlayIcon,
+  PowerIcon,
+  TerminalIcon,
+} from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
 import { HostPrompt } from '@/features/desktop/HostPrompt';
 import { DeviceTerminal } from '@/features/terminal/Terminal';
-import type { DeviceId } from '@/model';
+import type { Device, DeviceId } from '@/model';
 import { useEditor } from '@/model/react';
-import type { EditorState } from '@/model/store';
+import { editorStore, type EditorState } from '@/model/store';
 import { Button } from '@/ui/button';
 import { cn } from '@/ui/cn';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
@@ -34,6 +41,12 @@ function consoleDevice({ topology, selection }: EditorState) {
   if (!id || others.length > 0 || selection.links.length > 0) return undefined;
   return topology.devices[id];
 }
+
+const isCliDevice = (device: Device) =>
+  device.kind === 'router' || device.kind === 'switch' || device.kind === 'firewall';
+
+const isPromptDevice = (device: Device) =>
+  (device.kind === 'pc' && !device.config.iot) || device.kind === 'server';
 
 type SidePanelProps = { onCollapse: () => void; collapseShortcut: string };
 
@@ -126,10 +139,9 @@ export function SidePanel({ onCollapse, collapseShortcut }: SidePanelProps) {
               Terminal
             </TabsTrigger>
           </TabsList>
-          {tab === 'terminal' && device && (
+          {tab === 'terminal' && device && (isCliDevice(device) || isPromptDevice(device)) && (
             <p className="ml-1 min-w-0 truncate text-xs text-fg-3">
-              {device.config.hostname}{' '}
-              {device.kind === 'pc' || device.kind === 'server' ? 'Command Prompt' : 'console'}
+              {device.config.hostname} {isPromptDevice(device) ? 'Command Prompt' : 'console'}
             </p>
           )}
           <Tooltip label="Hide sidebar" shortcut={collapseShortcut}>
@@ -148,13 +160,37 @@ export function SidePanel({ onCollapse, collapseShortcut }: SidePanelProps) {
           {mode === 'simulation' ? <SimulationEvents /> : <RealtimeEvents />}
         </TabsContent>
         {device ? (
-          <TabsContent value="terminal" className="pr-1 pb-2 pl-3">
-            {device.kind === 'pc' || device.kind === 'server' ? (
-              <HostPrompt device={device.id} autoFocus={focusFor === device.id} />
-            ) : (
+          isCliDevice(device) ? (
+            <TabsContent value="terminal" className="pr-1 pb-2 pl-3">
               <DeviceTerminal device={device.id} autoFocus={focusFor === device.id} />
-            )}
-          </TabsContent>
+            </TabsContent>
+          ) : isPromptDevice(device) ? (
+            device.powered ? (
+              <TabsContent value="terminal" className="pr-1 pb-2 pl-3">
+                <HostPrompt device={device.id} autoFocus={focusFor === device.id} />
+              </TabsContent>
+            ) : (
+              <TabsContent value="terminal" className={emptyClass}>
+                <PowerIcon className="mb-1 size-5 text-fg-3" aria-hidden="true" />
+                <p className="font-medium text-fg-1">{device.config.hostname} is off</p>
+                <p>Turn it on to use its Command Prompt.</p>
+                <Button
+                  size="sm"
+                  className="mt-2"
+                  onClick={() =>
+                    editorStore.getState().setPowered({ device: device.id, powered: true })
+                  }
+                >
+                  Turn on
+                </Button>
+              </TabsContent>
+            )
+          ) : (
+            <TabsContent value="terminal" className={emptyClass}>
+              <p className="font-medium text-fg-1">{device.config.hostname} has no terminal</p>
+              <p>Select a router, switch, firewall, PC or server to open its terminal here.</p>
+            </TabsContent>
+          )
         ) : (
           <TabsContent value="terminal" className={emptyClass}>
             <p className="font-medium text-fg-1">Select a device</p>

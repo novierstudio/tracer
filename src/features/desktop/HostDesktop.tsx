@@ -89,6 +89,10 @@ const appsOf = (device: HostDevice): readonly App[] =>
 // The app each host had open, so stepping between devices comes back to it.
 const openApps = new Map<DeviceId, App>();
 
+editorStore.subscribe((state, previous) => {
+  if (state.generation !== previous.generation) openApps.clear();
+});
+
 type Props = { device: HostDevice; focusPrompt: boolean };
 
 /** A PC or server's desktop: its apps as tiles, and the open app with a way back. */

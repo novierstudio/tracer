@@ -26,6 +26,12 @@ export function createConsoleCables(
   vty: VtyRegistry,
 ): ConsoleCables {
   const sessions = new Map<DeviceId, { device: DeviceId; tty: Tty }>();
+  let generation = store.getState().generation;
+  store.subscribe(({ generation: nextGeneration }) => {
+    if (nextGeneration === generation) return;
+    generation = nextGeneration;
+    sessions.clear();
+  });
   return {
     connect(pc) {
       const { topology } = store.getState();

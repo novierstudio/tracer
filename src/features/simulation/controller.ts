@@ -1,5 +1,6 @@
 import type { PingEvent, SimMode } from '@/engine/api';
 import type { SimClient } from '@/engine/client';
+import type { SimTime } from '@/engine/core/time';
 import type { EventId, FrameEvent } from '@/engine/events';
 import { addressOf } from '@/engine/l3/hostAddress';
 import type { Device, DeviceId, Ipv4Address } from '@/model';
@@ -81,9 +82,24 @@ export function connectSimulation(next: SimClient): () => void {
     if (frames.length > 0) traffic.addRealtime(frames, performance.now());
   });
   const stopMoments = simulationStore.subscribe(showMoment);
+  const stopLoads = editorStore.subscribe((state, previous) => {
+    if (state.generation === previous.generation) return;
+    traffic.clear();
+    set({
+      playing: get().mode === 'realtime',
+      now: 0 as SimTime,
+      head: 0 as EventId,
+      canStepBack: false,
+      frames: [],
+      selected: undefined,
+      pdu: { step: 'off' },
+      pdus: [],
+    });
+  });
   return () => {
     stopBatches();
     stopMoments();
+    stopLoads();
     if (client === next) client = undefined;
   };
 }
@@ -140,7 +156,11 @@ function sendPdu(source: DeviceId, destination: DeviceId, target: Ipv4Address) {
     else if (event.kind !== 'summary') settlePdu(id, 'failed');
     else settlePdu(id, event.received > 0 ? 'successful' : 'failed');
   };
-  void client?.ping(source, target, { count: 1, timeoutMs: 2000 }, listener).then((started) => {
+  if (!client) {
+    settlePdu(id, 'failed');
+    return;
+  }
+  void client.ping(source, target, { count: 1, timeoutMs: 2000 }, listener).then((started) => {
     if (!started.ok) settlePdu(id, 'failed');
   });
 }

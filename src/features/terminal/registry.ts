@@ -22,7 +22,14 @@ export function createConsoleRegistry(
   vty: VtyRegistry = createVtyRegistry(),
 ): ConsoleRegistry {
   const consoles = new Map<DeviceId, { tty: LineTty; line: ConsoleLine; powered: boolean }>();
-  store.subscribe(({ topology }) => {
+  let generation = store.getState().generation;
+  store.subscribe(({ topology, generation: nextGeneration }) => {
+    if (nextGeneration !== generation) {
+      generation = nextGeneration;
+      for (const open of consoles.values()) open.tty.restart([]);
+      consoles.clear();
+      return;
+    }
     for (const [id, open] of consoles) {
       const device = topology.devices[id];
       if (!device) {

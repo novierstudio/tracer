@@ -47,6 +47,12 @@ const FIELDS: readonly { key: keyof LineSettings; label: string; options: readon
 const settingsOf = new Map<DeviceId, LineSettings>();
 const connected = new Set<DeviceId>();
 
+editorStore.subscribe((state, previous) => {
+  if (state.generation === previous.generation) return;
+  settingsOf.clear();
+  connected.clear();
+});
+
 const HINT =
   "A console session over the PC's console cable. Tab completes a command and ? lists what can come next. Shift+Tab leaves the terminal.";
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { DeviceId } from '@/model';
+import { editorStore } from '@/model/store';
 import type { Mail } from './backend';
 
 const EMPTY: readonly Mail[] = [];
@@ -11,6 +12,12 @@ const EMPTY: readonly Mail[] = [];
  */
 const inboxes = new Map<DeviceId, readonly Mail[]>();
 const listeners = new Set<() => void>();
+
+editorStore.subscribe((state, previous) => {
+  if (state.generation === previous.generation || inboxes.size === 0) return;
+  inboxes.clear();
+  for (const listener of listeners) listener();
+});
 
 /** Adds mails `device` just received to its inbox. */
 export function deliver(device: DeviceId, mails: readonly Mail[]) {

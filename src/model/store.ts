@@ -36,6 +36,8 @@ export type Selection = { devices: DeviceId[]; links: LinkId[]; annotations: Ann
 
 export type EditorState = {
   topology: Topology;
+  /** Incremented whenever `load` replaces the whole lab, so subscribers tell a lab switch from an edit. */
+  readonly generation: number;
   selection: Selection;
   addDevice(spec: DeviceSpec): Result<DeviceId, TopologyError>;
   removeDevices(ids: readonly DeviceId[]): void;
@@ -129,6 +131,7 @@ export function createEditorStore({
 
         return {
           topology,
+          generation: 0,
           selection: NOTHING_SELECTED,
           addDevice: (spec) => {
             const device = commands.createDevice(spec, { ids, topology: get().topology });
@@ -182,7 +185,11 @@ export function createEditorStore({
           redo: () => travel('redo'),
           load: (next) => {
             gestureStart = undefined;
-            set({ topology: next, selection: NOTHING_SELECTED });
+            set((state) => ({
+              topology: next,
+              generation: state.generation + 1,
+              selection: NOTHING_SELECTED,
+            }));
             store.temporal.getState().resume();
             store.temporal.getState().clear();
           },

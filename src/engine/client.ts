@@ -5,8 +5,8 @@ import { diffTopology } from './patch';
 
 /** The editor store's shape, as far as syncing needs it. */
 export type TopologySource = {
-  getState(): { topology: Topology };
-  subscribe(listener: (state: { topology: Topology }) => void): () => void;
+  getState(): { topology: Topology; generation?: number };
+  subscribe(listener: (state: { topology: Topology; generation?: number }) => void): () => void;
 };
 
 export type BatchListener = (batch: SimEventBatch) => void;
@@ -91,13 +91,19 @@ async function connect(source: TopologySource): Promise<SimClient> {
     }),
   );
 
-  let synced = source.getState().topology;
+  let { topology: synced, generation: syncedGeneration } = source.getState();
   const loaded = sim.load(synced);
   // The app opens in Realtime mode, and in realtime the clock runs.
   const playing = sim.play(1);
-  source.subscribe(({ topology }) => {
-    const patch = diffTopology(synced, topology);
-    synced = topology;
+  source.subscribe((state) => {
+    if (state.generation !== undefined && state.generation !== syncedGeneration) {
+      synced = state.topology;
+      syncedGeneration = state.generation;
+      void sim.load(state.topology);
+      return;
+    }
+    const patch = diffTopology(synced, state.topology);
+    synced = state.topology;
     if (patch) void sim.applyPatch(patch);
   });
 

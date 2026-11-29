@@ -292,7 +292,9 @@ export function createSimService({
       apply: () => {
         started = engine.withModule(device, module, (ctx) => void (id = start(ctx, once.listener)));
       },
-      forget: once.forget,
+      forget: () => {
+        if (started?.ok) once.forget();
+      },
     });
     requestFrame();
     if (!started!.ok) return started!;
@@ -320,7 +322,9 @@ export function createSimService({
       apply: () => {
         started = engine.withModule(device, ipModule, (ctx) => start(ctx, once.listener));
       },
-      forget: once.forget,
+      forget: () => {
+        if (started?.ok) once.forget();
+      },
     });
     requestFrame();
     return started!;
@@ -336,9 +340,16 @@ export function createSimService({
 
   return {
     load(topology) {
-      if (run.mode === 'simulation') run.history.dropFuture();
+      if (run.mode === 'simulation') {
+        run.history.dropFuture();
+        playback = { playing: false };
+      }
+      cancels.clear();
+      terminals.clear();
+      ftpSessions.clear();
       engine.load(topology);
       flushed = 0 as EventId;
+      sent = undefined;
       if (run.mode === 'simulation') run = { mode: 'simulation', history: createHistory(engine) };
       requestFrame();
     },
@@ -529,7 +540,9 @@ export function createSimService({
             id = startTerminal(ctx, target, protocol, once.listener);
           });
         },
-        forget: once.forget,
+        forget: () => {
+          if (started?.ok) once.forget();
+        },
       });
       requestFrame();
       if (!started!.ok) return started!;
@@ -600,7 +613,9 @@ export function createSimService({
             id = startFtp(ctx, server, once.listener);
           });
         },
-        forget: once.forget,
+        forget: () => {
+          if (started?.ok) once.forget();
+        },
       });
       requestFrame();
       if (!started!.ok) return started!;

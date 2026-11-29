@@ -113,12 +113,18 @@ export function openWindow(target: WindowTarget, tab?: DeviceTab) {
 }
 
 export function raiseWindow(id: string) {
-  const { windows, seq } = windowStore.getState();
-  const top = Math.max(...windows.map((win) => win.z));
-  const win = windows.find((candidate) => candidate.target.id === id);
-  if (!win || win.z === top) return;
-  windowStore.setState({ seq: seq + 1 });
-  update(id, (current) => ({ ...current, z: seq + 1 }));
+  windowStore.setState(({ windows, seq }) => {
+    const top = Math.max(...windows.map((win) => win.z));
+    const win = windows.find((candidate) => candidate.target.id === id);
+    if (!win || win.z === top) return {};
+    const next = seq + 1;
+    return {
+      seq: next,
+      windows: windows.map((current) =>
+        current.target.id === id ? { ...current, z: next } : current,
+      ),
+    };
+  });
 }
 
 export function closeWindow(id: string) {
@@ -175,13 +181,16 @@ const exists = (topology: Topology, target: WindowTarget) =>
 
 // A window closes with its item, and every window closes when another lab opens, since its ids may
 // name different things there.
-editorStore.subscribe(({ topology }, { topology: previous }) => {
-  if (topology === previous) return;
+editorStore.subscribe((state, previous) => {
+  if (state.topology === previous.topology && state.generation === previous.generation) return;
   const { windows } = windowStore.getState();
-  if (topology.meta.createdAt !== previous.meta.createdAt) {
+  if (
+    state.generation !== previous.generation ||
+    state.topology.meta.createdAt !== previous.topology.meta.createdAt
+  ) {
     windowStore.setState({ windows: [], rects: {} });
     return;
   }
-  const kept = windows.filter((win) => exists(topology, win.target));
+  const kept = windows.filter((win) => exists(state.topology, win.target));
   if (kept.length !== windows.length) windowStore.setState({ windows: kept });
 });

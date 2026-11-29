@@ -386,20 +386,22 @@ export function createEngine({
         (key) => nextSettings[key] !== settings[key],
       );
     if (nextSettings) settings = nextSettings;
+    // Stop removed or powered-off devices while `devices` still holds them (so `onStop` has `ctx.device`)
+    // and before radios are asked what they broadcast.
+    for (const id of touched) if (running.has(id) && !patch.devices[id]?.powered) stop(id);
     for (const id of touched) {
       const next = patch.devices[id];
       if (next) devices.set(id, next);
       else devices.delete(id);
     }
-    // Before the radios are asked what they broadcast: a removed device has no context to ask.
-    for (const id of touched) if (running.has(id) && !devices.get(id)?.powered) stop(id);
 
-    const transitions: [SimLink, boolean][] = [];
+    const downTransitions: [SimLink, boolean][] = [];
     const changes = { ...patch.links, ...wirelessPatch() };
     for (const [id, next] of Object.entries(changes) as [LinkId, SimLink | null][]) {
       const current = links.get(id);
       if (current?.up && !(next && sameWiring(current.link, next))) {
-        transitions.push([current.link, false]);
+        current.up = false;
+        downTransitions.push([current.link, false]);
       }
       if (!next) links.delete(id);
       else if (current && sameWiring(current.link, next)) current.link = next;
@@ -407,8 +409,9 @@ export function createEngine({
     }
     indexPorts();
 
-    transitions.push(...linkTransitions(() => true));
-    for (const [link, up] of transitions) linkChanged(link, up);
+    // Notify link-down before replacement links come up, so `portUp` is false during teardown.
+    for (const [link] of downTransitions) linkChanged(link, false);
+    for (const [link, up] of linkTransitions(() => true)) linkChanged(link, up);
 
     for (const id of touched) {
       const device = devices.get(id);
