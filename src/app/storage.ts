@@ -14,6 +14,13 @@ export const safeStorage = {
       // Not persisting is acceptable.
     }
   },
+  removeItem(key: string): void {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Nothing to clean up then.
+    }
+  },
 };
 
 export function readJson<T>(key: string, parse: (value: unknown) => T | undefined): T | undefined {

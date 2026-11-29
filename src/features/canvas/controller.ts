@@ -88,6 +88,22 @@ export function focusCanvas() {
   mounted?.element.focus({ preventScroll: true });
 }
 
+/**
+ * The canvas's box on screen. Its element is in the page before React Flow loads into it, so the
+ * box is right even then; the viewport stands in only if there is no canvas at all.
+ */
+export function canvasBounds(): { left: number; top: number; right: number; bottom: number } {
+  const element = mounted?.element ?? document.querySelector('.tracer-canvas');
+  return (
+    element?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+    }
+  );
+}
+
 const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
 
 // Room a card over the canvas's left edge takes, such as a sample's checklist. Fitting keeps devices

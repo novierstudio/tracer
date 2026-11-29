@@ -1,6 +1,6 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { focusCanvas } from '@/features/canvas/controller';
+import { canvasBounds, focusCanvas } from '@/features/canvas/controller';
 import type { AnnotationId, DeviceId, LinkId, Topology } from '@/model';
 import { editorStore } from '@/model/store';
 import type { Rect, Size } from '@/ui/floating-window';
@@ -48,21 +48,22 @@ export const MIN_SIZES: Record<WindowTarget['kind'], Size> = {
 
 const CASCADE_STEP = 28;
 const CASCADE_STEPS = 8;
-const TOP = 56;
+const TOP = 8;
 const EDGE = 16;
 
 /**
- * New windows open at the right, where the inspector pane was, each one step down and left of the
- * last, so the middle of the canvas stays in view.
+ * New windows open at the canvas's right, each one step down and left of the last, so the middle
+ * of the canvas stays in view. They stay inside the canvas, clear of the sidebar and the strip.
  */
 function cascade(kind: WindowTarget['kind'], open: number): Rect {
-  const { width, height } = DEFAULT_SIZES[kind];
+  const area = canvasBounds();
   const step = (open % CASCADE_STEPS) * CASCADE_STEP;
-  const y = TOP + step;
+  const width = Math.min(DEFAULT_SIZES[kind].width, area.right - area.left - 2 * EDGE);
+  const y = area.top + TOP + step;
   return {
     width,
-    height: Math.min(height, window.innerHeight - y - EDGE),
-    x: window.innerWidth - width - EDGE - step,
+    height: Math.min(DEFAULT_SIZES[kind].height, area.bottom - y - EDGE),
+    x: Math.max(area.left + EDGE, area.right - width - EDGE - step),
     y,
   };
 }

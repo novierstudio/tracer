@@ -60,8 +60,8 @@ test('asks for the console password without echoing it', async ({ page }) => {
 
 test('the bottom Terminal tab follows the selected router or switch', async ({ page }) => {
   await openLab(page);
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
-  const panel = page.getByRole('region', { name: 'Bottom panel' });
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  const panel = page.getByRole('region', { name: 'Sidebar' });
   await panel.getByRole('tab', { name: 'Terminal' }).click();
   await expect(panel).toContainText('Select a device');
 

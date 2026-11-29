@@ -22,16 +22,16 @@ test('Ctrl+K opens the palette and "dark" switches the theme', async ({ page }) 
 
 test('toggles a panel from the top bar button and returns focus to it', async ({ page }) => {
   await page.goto('./');
-  const bottom = page.getByRole('region', { name: 'Bottom panel' });
+  const sidebar = page.getByRole('region', { name: 'Sidebar' });
   const search = page.getByRole('button', { name: 'Command palette' });
-  await expect(bottom).toBeHidden();
+  await expect(sidebar).toBeHidden();
 
   await search.click();
-  await page.keyboard.type('bottom panel');
+  await page.keyboard.type('toggle sidebar');
   await page.keyboard.press('Enter');
 
-  await expect(bottom).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Toggle bottom panel' })).toHaveAttribute(
+  await expect(sidebar).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -40,7 +40,7 @@ test('toggles a panel from the top bar button and returns focus to it', async ({
   // The command it just ran comes first next time.
   await page.keyboard.press('Control+k');
   await expect(palette(page).getByRole('group', { name: 'Recent' })).toContainText(
-    'Toggle bottom panel',
+    'Toggle sidebar',
   );
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();
@@ -59,7 +59,7 @@ test('shows only the mode switch that applies and runs it', async ({ page }) => 
     'aria-checked',
     'true',
   );
-  await expect(page.getByRole('region', { name: 'Bottom panel' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sidebar' })).toBeVisible();
 });
 
 test('Ctrl+K works while typing in a text field and toggles the palette', async ({ page }) => {

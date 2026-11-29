@@ -257,3 +257,12 @@ export async function dropDevice(page: Page, name: string, x: number, y: number)
     .getByText(name, { exact: true })
     .dragTo(page.getByRole('main', { name: 'Canvas' }), { targetPosition: { x, y } });
 }
+
+/**
+ * Widens the open sidebar to its widest, as dragging its left edge does, so a terminal there shows
+ * long lines unwrapped.
+ */
+export async function widenSidebar(page: Page) {
+  await page.getByRole('separator', { name: 'Resize sidebar' }).focus();
+  await page.keyboard.press('End');
+}

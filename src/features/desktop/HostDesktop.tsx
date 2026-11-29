@@ -159,8 +159,8 @@ function Desktop({ device, focusPrompt }: Props) {
             <HostPrompt device={device.id} autoFocus={openedNow || focusPrompt} />
           </div>
           <p className="flex shrink-0 items-center gap-1.5 border-t border-line px-3 py-1.5 text-2xs text-fg-3">
-            <Kbd>{formatShortcut('toggleBottom')}</Kbd>
-            <span className="truncate">opens a wider prompt in the bottom panel</span>
+            <Kbd>{formatShortcut('toggleSidebar')}</Kbd>
+            <span className="truncate">opens this prompt in the sidebar too</span>
           </p>
         </>
       )}

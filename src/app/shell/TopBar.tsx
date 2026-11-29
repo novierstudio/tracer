@@ -4,7 +4,7 @@ import {
   InfoIcon,
   KeyboardIcon,
   LayoutGridIcon,
-  PanelBottomIcon,
+  PanelRightIcon,
   PlayIcon,
   RadioIcon,
   Redo2Icon,
@@ -52,7 +52,7 @@ const MODE_OPTIONS = [
 
 const PANEL_ICONS = {
   togglePalette: GalleryHorizontalIcon,
-  toggleBottom: PanelBottomIcon,
+  toggleSidebar: PanelRightIcon,
 } as const satisfies Partial<Record<ShortcutId, unknown>>;
 
 export type PanelToggle = { id: keyof typeof PANEL_ICONS; open: boolean; onToggle: () => void };
@@ -60,7 +60,7 @@ export type PanelToggle = { id: keyof typeof PANEL_ICONS; open: boolean; onToggl
 type TopBarProps = {
   mode: Mode;
   onModeChange: (mode: Mode) => void;
-  panels: { palette: PanelToggle; bottom: PanelToggle };
+  panels: { palette: PanelToggle; sidebar: PanelToggle };
   onOpenHelp: (dialog: HelpDialog) => void;
   onOpenCommands: () => void;
 };
@@ -222,7 +222,7 @@ export function TopBar({ mode, onModeChange, panels, onOpenHelp, onOpenCommands 
         </Tooltip>
         <ShareButton />
         <PanelButton toggle={panels.palette} />
-        <PanelButton toggle={panels.bottom} />
+        <PanelButton toggle={panels.sidebar} />
         <ThemeMenu />
       </div>
     </header>

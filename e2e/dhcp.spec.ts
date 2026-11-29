@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, terminalIn } from './lab';
+import { fastForward, terminalIn, widenSidebar } from './lab';
 
 type DevWindow = {
   __TRACER_DEV__?: boolean;
@@ -28,7 +28,7 @@ const select = (page: Page, device: string) =>
       .select({ devices: [id], links: [] });
   }, device);
 
-const bottomPanel = (page: Page) => page.getByRole('region', { name: 'Bottom panel' });
+const bottomPanel = (page: Page) => page.getByRole('region', { name: 'Sidebar' });
 const pduInspector = (page: Page) => page.getByRole('complementary', { name: 'PDU inspector' });
 const eventGrid = (page: Page) => page.getByRole('grid', { name: 'Events' });
 
@@ -86,7 +86,8 @@ test('PCs lease addresses from R1, ping their gateway, and R1 lists the bindings
   }
 
   await select(page, 'dev_drPC1');
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await widenSidebar(page);
   await bottomPanel(page).getByRole('tab', { name: 'Terminal' }).click();
   await expect(bottomPanel(page)).toContainText('PC1 Command Prompt');
   const prompt = terminalIn(page, bottomPanel(page));
@@ -138,6 +139,7 @@ test('in Simulation mode, a release and renew steps through a DORA, with the Off
   await openDhcpLab(page);
   await page.getByRole('radio', { name: 'Simulation' }).click();
   await expect(page.getByRole('toolbar', { name: 'Simulation timeline' })).toBeVisible();
+  await widenSidebar(page);
 
   await select(page, 'dev_drPC2');
   const tab = (name: string) => bottomPanel(page).getByRole('tab', { name });

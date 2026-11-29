@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConfig, terminalIn } from './lab';
+import { openConfig, terminalIn, widenSidebar } from './lab';
 import { openRoutedLab } from './routed';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -12,9 +12,11 @@ test('traces, pings until Ctrl+C and clears ARP from PC1, and traces from R1', a
   await inspector.getByRole('tab', { name: 'Desktop' }).click();
   await inspector.getByRole('button', { name: /Command Prompt/ }).click();
 
-  // The bottom panel shows the same session, wide enough that no line wraps.
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
-  const panel = page.getByRole('region', { name: 'Bottom panel' });
+  // The sidebar shows the same session, widened so no line wraps. The window would cover it.
+  await inspector.getByRole('button', { name: 'Close window' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await widenSidebar(page);
+  const panel = page.getByRole('region', { name: 'Sidebar' });
   await panel.getByRole('tab', { name: 'Terminal' }).click();
   await expect(panel).toContainText('PC1 Command Prompt');
   const prompt = terminalIn(page, panel);

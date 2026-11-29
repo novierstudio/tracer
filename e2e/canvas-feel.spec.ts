@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dropDevice, fastForward, gotoCanvas, openLab } from './lab';
+import {
+  dropDevice,
+  fastForward,
+  gotoCanvas,
+  openConfig,
+  openLab,
+  select,
+  widenSidebar,
+} from './lab';
 
 const canvas = (page: Page) => page.getByRole('main', { name: 'Canvas' });
 const device = (page: Page, hostname: string) =>
@@ -119,18 +127,93 @@ test.describe('at 1440×900', () => {
 test.describe('at 1366×768', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  test('the device strip docks under the canvas and the Events panel', async ({ page }) => {
-    await gotoCanvas(page);
+  test('the sidebar docks right of the canvas, resizes, and keeps its controls in reach', async ({
+    page,
+  }) => {
+    // The panel was open under the canvas before it moved: its old layout opens the sidebar, once.
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('tracer.layout.bottom', JSON.stringify({ canvas: 65, bottom: 35 }));
+    });
+    await openLab(page);
     const strip = page.getByRole('complementary', { name: 'Device palette' });
-    const bottom = page.getByRole('region', { name: 'Bottom panel' });
+    const sidebar = page.getByRole('region', { name: 'Sidebar' });
+    await expect(sidebar).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('tracer.layout.bottom'))).toBeNull();
 
-    await page.keyboard.press('`');
-    await expect(bottom).toBeVisible();
+    // The sidebar runs the full height on the right; the strip spans only the canvas.
+    const side = (await sidebar.boundingBox())!;
+    const canvasBox = (await canvas(page).boundingBox())!;
     const stripBox = (await strip.boundingBox())!;
-    expect((await canvas(page).boundingBox())!.y).toBeLessThan(stripBox.y);
-    const bottomBox = (await bottom.boundingBox())!;
-    expect(bottomBox.y + bottomBox.height).toBeLessThanOrEqual(stripBox.y + 1);
+    expect(side.x + side.width).toBe(1366);
+    expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(side.x + 1);
+    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(side.x + 1);
+    expect(side.y).toBeLessThan(canvasBox.y + 1);
+    expect(side.y + side.height).toBeGreaterThan(stripBox.y + stripBox.height - 1);
     await expect(strip).toBeInViewport({ ratio: 1 });
+    await expect(sidebar.getByRole('tab', { name: 'Events' })).toBeInViewport();
+    const categories = strip.getByRole('listbox', { name: 'Device categories' });
+    expect(await categories.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+    // Dragging the left edge widens it, and the width survives a reload.
+    const edge = (await page.getByRole('separator', { name: 'Resize sidebar' }).boundingBox())!;
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + edge.width / 2 - 100, edge.y + edge.height / 2, { steps: 5 });
+    await page.mouse.up();
+    const wider = (await sidebar.boundingBox())!.width;
+    expect(wider).toBeCloseTo(side.width + 100, -1);
+    // Opening the app again, as a reload does, then loading the lab, which a reload forgets.
+    await openLab(page);
+    await expect(sidebar).toBeVisible();
+    expect((await sidebar.boundingBox())!.width).toBe(wider);
+
+    // A config window opens inside the canvas, not under the sidebar.
+    const win = await openConfig(page, 'R1');
+    const winBox = (await win.boundingBox())!;
+    expect(winBox.x + winBox.width).toBeLessThanOrEqual(
+      (await canvas(page).boundingBox())!.x + (await canvas(page).boundingBox())!.width,
+    );
+    await win.getByRole('button', { name: 'Close window' }).click();
+
+    // The terminal fits the sidebar and refits as it resizes.
+    await select(page, 'dev_R1');
+    await sidebar.getByRole('tab', { name: 'Terminal' }).click();
+    const screen = sidebar.locator('.xterm-screen');
+    await expect(screen).toBeVisible();
+    const fits = async () => {
+      const panel = (await sidebar.boundingBox())!;
+      const term = (await screen.boundingBox())!;
+      return term.x >= panel.x && term.x + term.width <= panel.x + panel.width;
+    };
+    expect(await fits()).toBe(true);
+    const narrow = (await screen.boundingBox())!.width;
+    await widenSidebar(page);
+    await expect
+      .poll(async () => (await screen.boundingBox())!.width)
+      .toBeGreaterThan(narrow + 100);
+    expect(await fits()).toBe(true);
+    await page.getByRole('separator', { name: 'Resize sidebar' }).press('Home');
+
+    // In Simulation the controls wrap onto two rows and all stay in the narrowest sidebar.
+    await page.getByRole('radio', { name: 'Simulation' }).click();
+    await sidebar.getByRole('tab', { name: 'Events' }).click();
+    const timeline = sidebar.getByRole('toolbar', { name: 'Simulation timeline' });
+    for (const name of ['Step back', 'Play', 'Step forward', 'Add simple PDU']) {
+      await expect(timeline.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    }
+    for (const speed of ['0.25×', '4×']) {
+      await expect(timeline.getByRole('radio', { name: speed })).toBeInViewport({ ratio: 1 });
+    }
+    await expect(timeline.getByText(/^Time/)).toBeVisible();
+    expect(await timeline.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    // The top bar toggle and ` hide and show it.
+    await page.keyboard.press('`');
+    await expect(sidebar).toBeHidden();
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(sidebar).toBeVisible();
 
     await page.keyboard.press('[');
     await expect(strip).toBeHidden();

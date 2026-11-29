@@ -22,7 +22,7 @@ function Transport() {
   const canStepBack = useSimulation((state) => state.canStepBack);
   const speed = useSimulation((state) => state.speed);
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex shrink-0 items-center gap-1">
       <Tooltip label="Step back" shortcut="←">
         <Button
           variant="ghost"
@@ -63,7 +63,7 @@ function Transport() {
 function Clock() {
   const now = useSimulation((state) => state.now);
   return (
-    <p className="text-xs whitespace-nowrap text-fg-2 tabular-nums max-md:hidden">
+    <p className="ml-auto text-xs whitespace-nowrap text-fg-2 tabular-nums">
       <span className="text-fg-3">Time </span>
       {formatTime(now)}
     </p>
@@ -85,7 +85,7 @@ function ProtocolFilters() {
   const shown = PROTOCOL_IDS.filter((id) => counts.has(id) || hidden.includes(id));
   if (shown.length === 0) return null;
   return (
-    <div role="group" aria-label="Protocol filters" className="flex items-center gap-1">
+    <div role="group" aria-label="Protocol filters" className="flex flex-wrap items-center gap-1">
       {shown.map((id) => {
         const on = !hidden.includes(id);
         return (
@@ -128,45 +128,50 @@ function PduTool() {
   const name = (id: string) => devices[id as keyof typeof devices]?.config.hostname ?? id;
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {last && (
-        <p
-          role="status"
-          aria-label="Last PDU"
-          className="truncate text-2xs whitespace-nowrap text-fg-3 max-lg:hidden"
-        >
-          {name(last.source)} → {name(last.destination)}{' '}
-          <span className={cn('font-medium', STATUS_CLASS[last.status])}>{last.status}</span>
-        </p>
-      )}
       <Tooltip label="Click a source device, then a destination, to queue a ping">
         <Button
           variant="secondary"
           size="sm"
           aria-pressed={active}
           onClick={active ? simulation.cancelPdu : simulation.startPdu}
-          className="aria-pressed:border-accent aria-pressed:text-accent-text"
+          className="shrink-0 aria-pressed:border-accent aria-pressed:text-accent-text"
         >
           <MailIcon />
           Add simple PDU
         </Button>
       </Tooltip>
+      {last && (
+        <p
+          role="status"
+          aria-label="Last PDU"
+          className="min-w-0 truncate text-2xs whitespace-nowrap text-fg-3"
+        >
+          {name(last.source)} → {name(last.destination)}{' '}
+          <span className={cn('font-medium', STATUS_CLASS[last.status])}>{last.status}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-/** The bottom panel's Simulation toolbar: transport, speed, clock, filters and the PDU tool. */
+/**
+ * The sidebar's Simulation toolbar, in two rows to fit its width: transport, speed and clock, then
+ * the PDU tool and the protocol filters, which wrap when there are many.
+ */
 export function Timeline() {
   return (
     <div
       role="toolbar"
       aria-label="Simulation timeline"
-      className="flex h-10 shrink-0 items-center gap-3 border-y border-line px-2"
+      className="flex shrink-0 flex-col gap-1.5 border-y border-line px-2 py-1.5"
     >
-      <Transport />
-      <Clock />
-      <div className="ml-auto flex min-w-0 items-center gap-3">
-        <ProtocolFilters />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Transport />
+        <Clock />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <PduTool />
+        <ProtocolFilters />
       </div>
     </div>
   );
