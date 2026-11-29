@@ -9,8 +9,10 @@ import { formatTime } from './Timeline';
 
 const ROW = 28;
 const OVERSCAN = 8;
+// The Info column shows only when the list is wide enough; each row's title carries it otherwise.
 const COLUMNS =
-  'grid grid-cols-[5.5rem_minmax(5rem,8rem)_minmax(5rem,8rem)_4.5rem_minmax(0,1fr)] gap-3';
+  'grid grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)_4.5rem] gap-2 @xl:grid-cols-[5.5rem_minmax(5rem,8rem)_minmax(5rem,8rem)_4.5rem_minmax(0,1fr)] @xl:gap-3';
+const INFO = 'hidden truncate @xl:block';
 
 function ProtocolTag({ event }: { event: FrameEvent }) {
   const { label, token } = PROTOCOLS[protocolOf(event.frame)];
@@ -97,7 +99,7 @@ export function EventList() {
       aria-rowcount={rows.length + 1}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="flex min-h-0 flex-1 flex-col text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset"
+      className="@container flex min-h-0 flex-1 flex-col text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset"
     >
       <div
         role="row"
@@ -111,7 +113,9 @@ export function EventList() {
         <span role="columnheader">Last device</span>
         <span role="columnheader">At device</span>
         <span role="columnheader">Type</span>
-        <span role="columnheader">Info</span>
+        <span role="columnheader" className={INFO}>
+          Info
+        </span>
       </div>
       <div
         ref={scroller}
@@ -133,6 +137,7 @@ export function EventList() {
                 aria-rowindex={index + 2}
                 aria-selected={isSelected}
                 data-current={current || undefined}
+                title={describeFrame(event)}
                 onClick={() => simulation.select(event.id)}
                 style={{ transform: `translateY(${index * ROW}px)`, height: ROW }}
                 className={cn(
@@ -155,11 +160,7 @@ export function EventList() {
                 <span role="gridcell">
                   <ProtocolTag event={event} />
                 </span>
-                <span
-                  role="gridcell"
-                  className="truncate tabular-nums"
-                  title={describeFrame(event)}
-                >
+                <span role="gridcell" className={cn(INFO, 'tabular-nums')}>
                   {describeFrame(event)}
                 </span>
               </div>

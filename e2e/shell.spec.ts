@@ -3,29 +3,30 @@ import { openConfig, openLab } from './lab';
 
 const regions = (page: Page) => ({
   topBar: page.getByRole('banner'),
-  rail: page.getByRole('navigation', { name: 'Palette sections' }),
   palette: page.getByRole('complementary', { name: 'Device palette' }),
   canvas: page.getByRole('main', { name: 'Canvas' }),
-  bottom: page.getByRole('region', { name: 'Bottom panel' }),
+  sidebar: page.getByRole('region', { name: 'Sidebar' }),
   statusBar: page.getByRole('contentinfo'),
 });
 
 test.describe('desktop shell', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('renders every region, with the bottom panel hidden until opened', async ({ page }) => {
+  test('renders every region, with the sidebar hidden until opened', async ({ page }) => {
     await page.goto('./');
     const r = regions(page);
 
     await expect(page).toHaveTitle('Tracer');
-    for (const region of [r.topBar, r.rail, r.palette, r.canvas, r.statusBar]) {
+    for (const region of [r.topBar, r.palette, r.canvas, r.statusBar]) {
       await expect(region).toBeVisible();
     }
-    await expect(r.bottom).toBeHidden();
+    await expect(r.sidebar).toBeHidden();
 
-    await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
-    await expect(r.bottom).toBeVisible();
-    expect((await r.bottom.boundingBox())!.height).toBeGreaterThan(200);
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(r.sidebar).toBeVisible();
+    const box = (await r.sidebar.boundingBox())!;
+    expect(box.x + box.width).toBe(1440);
+    expect(box.height).toBeGreaterThan(600);
   });
 
   test('keeps the Cisco disclaimer one click away', async ({ page }) => {
@@ -49,12 +50,12 @@ test.describe('desktop shell', () => {
       'false',
     );
     await page.keyboard.press('`');
-    await expect(r.bottom).toBeVisible();
+    await expect(r.sidebar).toBeVisible();
 
     await page.reload();
     await expect(r.canvas).toBeVisible();
     await expect(r.palette).toBeHidden();
-    await expect(r.bottom).toBeVisible();
+    await expect(r.sidebar).toBeVisible();
 
     await page.keyboard.press('[');
     await expect(r.palette).toBeVisible();
@@ -79,17 +80,17 @@ test.describe('desktop shell', () => {
 
     await page.keyboard.press('Escape');
     await expect(r.palette).toBeInViewport();
-    expect((await r.canvas.boundingBox())!.width).toBeLessThan(1440);
+    expect((await r.canvas.boundingBox())!.height).toBeLessThan(900);
   });
 
-  test('Ctrl+Enter switches to Simulation and opens the bottom panel', async ({ page }) => {
+  test('Ctrl+Enter switches to Simulation and opens the sidebar', async ({ page }) => {
     await page.goto('./');
     await page.keyboard.press('Control+Enter');
     await expect(page.getByRole('radio', { name: 'Simulation' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
-    await expect(regions(page).bottom).toBeVisible();
+    await expect(regions(page).sidebar).toBeVisible();
     await expect(regions(page).statusBar).toContainText('Simulation');
   });
 });
@@ -172,11 +173,22 @@ test.describe('phone', () => {
     const models = r.palette.getByRole('list', { name: 'Routers' });
     expect(await models.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
 
-    await r.rail.getByRole('button', { name: 'Devices' }).click();
+    const paletteToggle = page.getByRole('button', { name: 'Toggle device palette' });
+    await paletteToggle.click();
     await expect(r.palette).toBeHidden();
-    await r.rail.getByRole('button', { name: 'Connections' }).click();
-    await expect(r.palette.getByRole('list', { name: 'Connections' })).toBeVisible();
+    await paletteToggle.click();
+    await expect(r.palette).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
+
+    // The sidebar is a sheet over the canvas, under the top bar, whose toggle closes it again.
+    const sidebarToggle = page.getByRole('button', { name: 'Toggle sidebar' });
+    await sidebarToggle.click();
+    await expect(r.sidebar).toBeVisible();
+    expect(await r.sidebar.boundingBox()).toMatchObject({ x: 0, width: 390 });
+    await expect(r.sidebar.getByRole('tab', { name: 'Terminal' })).toBeInViewport();
+    expect(await horizontalOverflow(page)).toBe(0);
+    await sidebarToggle.click();
+    await expect(r.sidebar).toBeHidden();
 
     const win = await openConfig(page, 'R1');
     expect(await win.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });

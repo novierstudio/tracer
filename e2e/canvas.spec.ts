@@ -37,12 +37,12 @@ test('devices dragged from the palette land where they are dropped, with unique 
 
   const box = (await canvas(page).boundingBox())!;
   const router = (await device(page, 'Router0').boundingBox())!;
-  // Within one grid step: the tile snaps so its edges sit on the 16px grid.
-  expect(Math.abs(router.x + router.width / 2 - box.x - 220)).toBeLessThanOrEqual(16);
-  expect(Math.abs(router.y + router.height / 2 - box.y - 180)).toBeLessThanOrEqual(16);
+  // Within half a grid step: the tile snaps so its edges sit on the 16px grid.
+  expect(Math.abs(router.x + router.width / 2 - box.x - 220)).toBeLessThanOrEqual(8);
+  expect(Math.abs(router.y + router.height / 2 - box.y - 180)).toBeLessThanOrEqual(8);
 
   const strip = page.getByRole('complementary', { name: 'Device palette' });
-  await strip.getByRole('button', { name: 'Routers' }).click();
+  await strip.getByRole('option', { name: 'Routers' }).click();
   await strip.getByText('1941', { exact: true }).click();
   await expect(device(page, 'Router1')).toBeVisible();
   await expect(page.getByText('Your lab is empty')).toBeHidden();
@@ -56,7 +56,8 @@ test('the cable tool connects two picked ports and draws the link with two light
   await expect(page.getByText('Click a device to plug in the first end')).toBeVisible();
 
   await device(page, 'Router0').locator('.device-tile').click();
-  const options = page.getByRole('option');
+  // The port picker's options; the strip's category list holds options too.
+  const options = page.locator('[cmdk-item]');
   await expect(options.first()).toContainText('Gi0/0');
   await expect(page.getByRole('option', { name: /^Se0\/0\/0/ })).toBeVisible();
   await choosePort(page, 'Gi0/0');

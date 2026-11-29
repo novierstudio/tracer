@@ -6,7 +6,7 @@ export type ShortcutId =
   | 'saveAs'
   | 'open'
   | 'togglePalette'
-  | 'toggleBottom'
+  | 'toggleSidebar'
   | 'focusMode'
   | 'toggleMode'
   | 'showShortcuts'
@@ -61,7 +61,7 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = {
   saveAs: { key: 's', mod: true, shift: true, inTextFields: true, label: 'Save lab as' },
   open: { key: 'o', mod: true, inTextFields: true, label: 'Open lab' },
   togglePalette: { key: '[', label: 'Toggle device palette' },
-  toggleBottom: { key: '`', label: 'Toggle bottom panel' },
+  toggleSidebar: { key: '`', label: 'Toggle sidebar' },
   focusMode: { key: 'f', label: 'Focus mode' },
   toggleMode: { key: 'Enter', mod: true, label: 'Switch Realtime / Simulation' },
   showShortcuts: { key: '?', label: 'Keyboard shortcuts' },

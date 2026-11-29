@@ -136,7 +136,7 @@ function LayerList({
       role="tablist"
       aria-label="Layers"
       aria-orientation="vertical"
-      className="flex w-44 shrink-0 flex-col gap-px overflow-y-auto border-r border-line p-1"
+      className="flex w-32 shrink-0 flex-col gap-px overflow-y-auto border-r border-line p-1 @lg:w-44"
     >
       {view.layers.map((layer) => {
         const changed = layer.fields.some((field) => view.changed.has(field.id));
@@ -201,7 +201,7 @@ function FieldRow({
       onPointerEnter={() => onHover(field.id)}
       onPointerLeave={() => onHover(undefined)}
       className={cn(
-        'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-1 transition-colors duration-150',
+        'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 rounded-md px-2 py-1 transition-colors duration-150 @lg:grid-cols-[7rem_minmax(0,1fr)] @lg:gap-x-3',
         hovered && 'bg-accent/10',
       )}
     >

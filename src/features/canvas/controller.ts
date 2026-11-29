@@ -88,6 +88,22 @@ export function focusCanvas() {
   mounted?.element.focus({ preventScroll: true });
 }
 
+/**
+ * The canvas's box on screen. Its element is in the page before React Flow loads into it, so the
+ * box is right even then; the viewport stands in only if there is no canvas at all.
+ */
+export function canvasBounds(): { left: number; top: number; right: number; bottom: number } {
+  const element = mounted?.element ?? document.querySelector('.tracer-canvas');
+  return (
+    element?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+    }
+  );
+}
+
 const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
 
 // Room a card over the canvas's left edge takes, such as a sample's checklist. Fitting keeps devices
@@ -95,7 +111,7 @@ const motion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 let leftCard = 0;
 
 // Keeps fitted devices, and the labels under them, clear of the tool bar above, of any card on the
-// left, and of the minimap, zoom controls and tool hint along the bottom.
+// left, and of the zoom controls and tool hint along the bottom.
 export function fitOptions() {
   const card = (mounted?.element.clientWidth ?? 0) >= 960 ? leftCard : 0;
   return {
@@ -141,7 +157,8 @@ export function trackPointer(at: { clientX: number; clientY: number } | null) {
 export const lastPointer = () => pointer;
 
 function toFlowPoint(at: { x: number; y: number }): Point | undefined {
-  return mounted?.flow.screenToFlowPosition(at);
+  // Unsnapped: the callers snap device centres themselves, to put tile edges on the grid.
+  return mounted?.flow.screenToFlowPosition(at, { snapToGrid: false });
 }
 
 export function viewCentre(): Point | undefined {
@@ -164,9 +181,9 @@ function freeSpot(point: Point, taken: readonly Point[]): Point {
 }
 
 /** Adds a device at a flow point, or the middle of the view, named like Packet Tracer does. */
-export function placeDevice(model: DeviceModelId, at?: Point) {
+export function placeDevice(model: DeviceModelId, at?: Point): DeviceId | undefined {
   const point = at ?? viewCentre();
-  if (!point) return;
+  if (!point) return undefined;
   const editor = editorStore.getState();
   const devices = Object.values(editor.topology.devices);
   const spec = deviceSpec(model, {
@@ -177,7 +194,55 @@ export function placeDevice(model: DeviceModelId, at?: Point) {
     existingNames: devices.map((device) => device.config.hostname),
   });
   const result = editor.addDevice(spec);
-  if (result.ok) editorStore.getState().select({ devices: [result.value] });
+  if (!result.ok) return undefined;
+  editorStore.getState().select({ devices: [result.value] });
+  return result.value;
+}
+
+/** Whether a screen point is over the canvas itself, rather than a window or a tool bar on it. */
+export function isOverCanvas(point: { x: number; y: number }): boolean {
+  const hit = document.elementFromPoint(point.x, point.y);
+  return isCanvasTarget(hit) && !hit!.closest('.react-flow__panel');
+}
+
+const LAND_MS = 320;
+// The spring a device dragged on the canvas lands with.
+const LAND_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+
+/**
+ * Adds a device carried in from the palette with its centre at a screen point. The grid snaps it,
+ * so it springs from where it was let go, at the carried `lifted` scale, into its spot at full
+ * size. `onLanded` runs on the frame the new node first shows, for the carrier to hide its copy.
+ */
+export function dropDevice(
+  model: DeviceModelId,
+  screen: { x: number; y: number },
+  { lifted, onLanded }: { lifted: number; onLanded: () => void },
+) {
+  const at = toFlowPoint(screen);
+  const device = at && placeDevice(model, at);
+  focusCanvas();
+  const position = device && editorStore.getState().topology.devices[device]?.position;
+  if (!at || !device || !position) return onLanded();
+  const selector = `.react-flow__node[data-id="${CSS.escape(device)}"]`;
+  // React Flow keeps a new node hidden until it has measured it, a frame or two.
+  let frames = 0;
+  const land = () => {
+    const node = mounted?.element.querySelector<HTMLElement>(selector);
+    const shown = node && getComputedStyle(node).visibility !== 'hidden';
+    if (!shown && ++frames < 30) return void requestAnimationFrame(land);
+    if (shown && motion() > 0) {
+      node.querySelector('.device-node')?.animate(
+        [
+          { translate: `${at.x - position.x}px ${at.y - position.y}px`, scale: String(lifted) },
+          { translate: '0px 0px', scale: '1' },
+        ],
+        { duration: LAND_MS, easing: LAND_EASING },
+      );
+    }
+    onLanded();
+  };
+  requestAnimationFrame(land);
 }
 
 /** What R, S and P add: the first model of each kind in the catalog. */

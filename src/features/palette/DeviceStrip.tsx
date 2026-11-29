@@ -1,5 +1,5 @@
-import { CableIcon, RouterIcon, SearchIcon, StickyNoteIcon, type LucideIcon } from 'lucide-react';
-import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { SearchIcon } from 'lucide-react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   CATEGORY_LABELS,
   DEVICE_CATEGORIES,
@@ -11,30 +11,9 @@ import {
   type DeviceModelId,
 } from '@/devices/catalog';
 import { DeviceSprite } from '@/devices/icons';
-import { formatShortcut } from '@/app/shell/shortcuts';
-import { ANNOTATION_TOOLS, type AnnotationTool } from '@/features/canvas/annotations';
-import { CableSwatch, CABLE_TOOLBAR_LABELS } from '@/features/canvas/CableSwatch';
-import { CABLE_CHOICES, type CableChoice } from '@/features/canvas/cables';
-import { cableTool, useCableTool } from '@/features/canvas/cableTool';
-import { addAnnotationAt, canvasZoom, placeDevice, viewCentre } from '@/features/canvas/controller';
-import { TILE } from '@/features/canvas/geometry';
-import { cn } from '@/ui/cn';
+import { placeDevice } from '@/features/canvas/controller';
 import { Input } from '@/ui/input';
-import { Tooltip } from '@/ui/tooltip';
-
-export const PALETTE_SECTIONS = ['devices', 'connections', 'annotate'] as const;
-export type PaletteSection = (typeof PALETTE_SECTIONS)[number];
-
-/** The drop payload is the catalog model id. */
-export const DEVICE_DRAG_TYPE = 'application/x-tracer-device';
-/** The drop payload is the annotation tool, such as `area`. */
-export const ANNOTATION_DRAG_TYPE = 'application/x-tracer-annotation';
-
-export const SECTION_INFO: Record<PaletteSection, { label: string; icon: LucideIcon }> = {
-  devices: { label: 'Devices', icon: RouterIcon },
-  connections: { label: 'Connections', icon: CableIcon },
-  annotate: { label: 'Annotate', icon: StickyNoteIcon },
-};
+import { useCarry } from './carry';
 
 type Entry = { model: DeviceModel; summary: string; haystack: string };
 
@@ -56,11 +35,18 @@ const ENTRIES: Entry[] = DEVICE_CATEGORIES.flatMap((category) =>
   }),
 );
 
-/** The categories that hold a model, in catalog order, each shown by its first model's sprite. */
-const CATEGORIES = DEVICE_CATEGORIES.flatMap((category) => {
-  const first = ENTRIES.find((entry) => entry.model.category === category);
-  return first ? [{ category, icon: first.model.icon }] : [];
+/**
+ * The categories that hold a model, in catalog order under their group, each shown by its first
+ * model's sprite.
+ */
+const GROUPS = DEVICE_GROUPS.flatMap((group) => {
+  const categories = group.categories.flatMap((category: DeviceCategory) => {
+    const first = ENTRIES.find((entry) => entry.model.category === category);
+    return first ? [{ category, icon: first.model.icon }] : [];
+  });
+  return categories.length > 0 ? [{ label: group.label, categories }] : [];
 });
+const CATEGORIES = GROUPS.flatMap((group) => group.categories);
 
 /** Every entry matching each word of the query, in catalog order. */
 export function filterCatalog(query: string): Entry[] {
@@ -68,193 +54,119 @@ export function filterCatalog(query: string): Entry[] {
   return ENTRIES.filter((entry) => words.every((word) => entry.haystack.includes(word)));
 }
 
-/** A device dragged from the strip previews at the size it lands at, lifted to 90% as on the canvas. */
-const LIFTED_SPRITE = (TILE + 8) * 0.9;
-
-function previewSprite(event: DragEvent<HTMLElement>) {
-  const art = event.currentTarget.querySelector('img, svg');
-  if (!(art instanceof HTMLElement || art instanceof SVGElement)) return;
-  const size = Math.round(Math.min(Math.max(LIFTED_SPRITE * canvasZoom(), 24), 160));
-  const ghost = art.cloneNode(true) as HTMLElement | SVGElement;
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    top: '-1000px',
-    left: '-1000px',
-    width: `${size}px`,
-    height: `${size}px`,
-  });
-  document.body.append(ghost);
-  event.dataTransfer.setDragImage(ghost, size / 2, size / 2);
-  setTimeout(() => ghost.remove());
-}
-
-type TileProps = {
-  name: string;
-  title: string;
-  icon: ReactNode;
-  drag?: { type: string; payload: string; sprite?: boolean };
-  active?: boolean;
-  onAdd: () => void;
-};
-
-// Clicking, or Enter on a focused tile, adds the item in the middle of the canvas view.
-function Tile({ name, title, icon, drag, active, onAdd }: TileProps) {
-  const onDragStart = (event: DragEvent<HTMLLIElement>) => {
-    if (!drag) return;
-    event.dataTransfer.setData(drag.type, drag.payload);
-    event.dataTransfer.effectAllowed = 'copy';
-    if (drag.sprite) previewSprite(event);
-  };
+/**
+ * A model in the strip. Clicking it, or Enter or Space on it, adds the device in the middle of the
+ * canvas view; carrying it with the pointer puts it where it is let go.
+ */
+function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
+  const carry = useCarry(model);
+  const add = () => placeDevice(model.id as DeviceModelId);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    onAdd();
+    add();
   };
   return (
     <li
-      draggable={drag !== undefined}
       tabIndex={0}
-      title={title}
-      data-active={active || undefined}
-      onDragStart={onDragStart}
-      onClick={onAdd}
+      title={`${model.name} · ${summary}. Click to add it, or drag it onto the canvas.`}
+      onClick={add}
       onKeyDown={onKeyDown}
-      className={cn(
-        'flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-md px-1 pt-1 pb-1.5 transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 data-active:bg-accent/12 data-active:text-accent-text',
-        drag ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
-      )}
+      {...carry.handlers}
+      className="flex w-[76px] shrink-0 cursor-grab touch-pan-x flex-col items-center gap-1 rounded-md px-1 pt-1 pb-1.5 transition-colors outline-none select-none hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
     >
-      <span className="flex size-10 items-center justify-center">{icon}</span>
-      <span className="line-clamp-2 w-full text-center text-[11px] leading-[13px] break-words text-fg-1">
-        {name}
+      <span className="flex size-10 items-center justify-center">
+        <DeviceSprite name={model.icon} loading="lazy" className="size-10" />
       </span>
+      <span className="line-clamp-2 w-full text-center text-[11px] leading-[13px] break-words text-fg-1">
+        {model.name}
+      </span>
+      {carry.overlay}
     </li>
   );
 }
 
-function DeviceTile({ entry: { model, summary } }: { entry: Entry }) {
-  return (
-    <Tile
-      name={model.name}
-      title={`${model.name} · ${summary}. Click to add it, or drag it onto the canvas.`}
-      icon={<DeviceSprite name={model.icon} loading="lazy" className="size-10" />}
-      drag={{ type: DEVICE_DRAG_TYPE, payload: model.id, sprite: true }}
-      onAdd={() => placeDevice(model.id as DeviceModelId)}
-    />
-  );
-}
-
-const CABLE_HINTS: Record<CableChoice, string> = {
-  auto: 'Picks the right cable for each pair of ports',
-  straight: 'Copper straight-through',
-  crossover: 'Copper crossover',
-  fiber: 'Fiber optic',
-  coaxial: 'Coaxial, to a cable modem',
-  serial: 'Serial DCE/DTE',
-  console: 'Console, to reach a CLI from a PC',
-  phone: 'Phone line, to a DSL modem',
+const STEPS: Record<string, (index: number) => number> = {
+  ArrowDown: (index) => index + 1,
+  ArrowUp: (index) => index - 1,
+  Home: () => 0,
+  End: () => CATEGORIES.length - 1,
 };
 
-function CableTile({ cable }: { cable: CableChoice }) {
-  const active = useCableTool((state) => state.step !== null && state.cable === cable);
-  const label = CABLE_TOOLBAR_LABELS[cable];
-  return (
-    <Tile
-      name={label}
-      title={`${CABLE_HINTS[cable]}. Click it, then click two devices to connect them.`}
-      icon={
-        <span className="flex scale-[1.6] items-center">
-          <CableSwatch cable={cable} />
-        </span>
-      }
-      active={active}
-      onAdd={() => cableTool.getState().chooseCable(cable)}
-    />
-  );
-}
-
-const ANNOTATE_ORDER: AnnotationTool[] = ['note', 'text', 'area', 'rectangle', 'ellipse'];
-
-function AnnotationTile({ tool }: { tool: AnnotationTool }) {
-  const { label, summary, icon: Icon, shortcut } = ANNOTATION_TOOLS[tool];
-  return (
-    <Tile
-      name={label}
-      title={`${summary}${shortcut ? ` · ${formatShortcut(shortcut)}` : ''}. Click to add one mid-view, or drag it to a spot.`}
-      icon={<Icon className={cn('size-6', tool === 'note' ? 'text-warn' : 'text-fg-2')} />}
-      drag={{ type: ANNOTATION_DRAG_TYPE, payload: tool }}
-      onAdd={() => {
-        const at = viewCentre();
-        if (at) addAnnotationAt(tool, at);
-      }}
-    />
-  );
-}
-
-function CategoryButton({
-  label,
-  pressed,
-  onClick,
-  children,
+/**
+ * The categories as Packet Tracer lists them: sprite and name, under their group's heading. A
+ * listbox with one tab stop; the arrow keys, Home and End move the choice and the focus with it.
+ * While a search runs no row is chosen, and choosing one clears it.
+ */
+function CategoryList({
+  value,
+  onChange,
 }: {
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  value: DeviceCategory | null;
+  onChange: (category: DeviceCategory) => void;
 }) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const current = value ?? CATEGORIES[0]!.category;
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = CATEGORIES.findIndex((each) => each.category === current);
+    const next = CATEGORIES[Math.min(Math.max(step(index), 0), CATEGORIES.length - 1)]!.category;
+    onChange(next);
+    list.current?.querySelector<HTMLElement>(`[data-category="${next}"]`)?.focus();
+  };
   return (
-    <Tooltip label={label} side="top">
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={pressed}
-        onClick={onClick}
-        className="flex size-8 cursor-default items-center justify-center rounded-md text-fg-2 transition-colors outline-none hover:bg-surface-2 hover:text-fg-1 focus-visible:ring-2 focus-visible:ring-accent/40 aria-pressed:bg-accent/12 aria-pressed:text-accent-text aria-pressed:ring-1 aria-pressed:ring-accent/40"
-      >
-        {children}
-      </button>
-    </Tooltip>
+    <div
+      ref={list}
+      role="listbox"
+      aria-label="Device categories"
+      onKeyDown={onKeyDown}
+      className="w-44 shrink-0 overflow-y-auto overscroll-contain border-r border-line py-1 max-sm:w-36"
+    >
+      {GROUPS.map((group, index) => (
+        <div key={group.label} role="group" aria-labelledby={`${id}-${index}`}>
+          <div
+            id={`${id}-${index}`}
+            role="presentation"
+            className="px-3 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wide text-fg-3 uppercase"
+          >
+            {group.label}
+          </div>
+          {group.categories.map(({ category, icon }) => (
+            <div
+              key={category}
+              role="option"
+              data-category={category}
+              aria-selected={category === value}
+              tabIndex={category === current ? 0 : -1}
+              onClick={() => onChange(category)}
+              className="mx-1 flex h-7 cursor-default items-center gap-2 rounded-md px-1.5 text-xs text-fg-1 outline-none select-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 aria-selected:bg-accent/12 aria-selected:font-medium aria-selected:text-accent-text"
+            >
+              <DeviceSprite name={icon} className="size-6 shrink-0" />
+              <span className="truncate">{CATEGORY_LABELS[category]}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
-type DeviceStripProps = {
-  section: PaletteSection;
-  onSectionChange: (section: PaletteSection) => void;
-  inert?: boolean;
-};
+type DeviceStripProps = { inert?: boolean };
 
 /**
  * The device box along the bottom of the canvas, as Packet Tracer lays it out: category buttons on
  * the left and the chosen category's models in a row beside them, with search over the catalog.
  */
-export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProps) {
+export function DeviceStrip({ inert }: DeviceStripProps) {
   const [category, setCategory] = useState<DeviceCategory>(CATEGORIES[0]!.category);
   const [query, setQuery] = useState('');
-  const searching = section === 'devices' && query.trim() !== '';
+  const searching = query.trim() !== '';
   const results = searching ? filterCatalog(query) : [];
-  const title = searching
-    ? 'Search results'
-    : section === 'devices'
-      ? CATEGORY_LABELS[category]
-      : SECTION_INFO[section].label;
-  const show = (next: PaletteSection, nextCategory?: DeviceCategory) => {
-    if (nextCategory) setCategory(nextCategory);
-    setQuery('');
-    onSectionChange(next);
-  };
-
-  let items: ReactNode;
-  if (searching) {
-    items = results.map((entry) => <DeviceTile key={entry.model.id} entry={entry} />);
-  } else if (section === 'devices') {
-    items = ENTRIES.filter((entry) => entry.model.category === category).map((entry) => (
-      <DeviceTile key={entry.model.id} entry={entry} />
-    ));
-  } else if (section === 'connections') {
-    items = CABLE_CHOICES.map((cable) => <CableTile key={cable} cable={cable} />);
-  } else {
-    items = ANNOTATE_ORDER.map((tool) => <AnnotationTile key={tool} tool={tool} />);
-  }
+  const title = searching ? 'Search results' : CATEGORY_LABELS[category];
+  const shown = searching ? results : ENTRIES.filter((entry) => entry.model.category === category);
 
   return (
     <aside
@@ -262,34 +174,13 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
       inert={inert}
       className="flex h-30 shrink-0 border-t border-line bg-surface-1"
     >
-      <nav
-        aria-label="Device categories"
-        className="grid shrink-0 grid-cols-6 content-center gap-0.5 border-r border-line px-1.5"
-      >
-        {CATEGORIES.map(({ category: each, icon }) => (
-          <CategoryButton
-            key={each}
-            label={CATEGORY_LABELS[each]}
-            pressed={!searching && section === 'devices' && category === each}
-            onClick={() => show('devices', each)}
-          >
-            <DeviceSprite name={icon} className="size-7" />
-          </CategoryButton>
-        ))}
-        {(['connections', 'annotate'] as const).map((each) => {
-          const { label, icon: Icon } = SECTION_INFO[each];
-          return (
-            <CategoryButton
-              key={each}
-              label={label}
-              pressed={section === each}
-              onClick={() => show(each)}
-            >
-              <Icon strokeWidth={1.75} className="size-[18px]" />
-            </CategoryButton>
-          );
-        })}
-      </nav>
+      <CategoryList
+        value={searching ? null : category}
+        onChange={(next) => {
+          setCategory(next);
+          setQuery('');
+        }}
+      />
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-9 shrink-0 items-center gap-3 px-3">
           <h2 className="truncate text-xs font-semibold text-fg-1 max-sm:sr-only">{title}</h2>
@@ -300,10 +191,7 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
               placeholder="Search devices"
               aria-label="Search devices"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                if (section !== 'devices') onSectionChange('devices');
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               className="h-7 pl-7 text-xs"
             />
           </div>
@@ -315,7 +203,9 @@ export function DeviceStrip({ section, onSectionChange, inert }: DeviceStripProp
           </p>
         ) : (
           <ul aria-label={title} className="flex min-h-0 flex-1 gap-0.5 overflow-x-auto px-2 pb-1">
-            {items}
+            {shown.map((entry) => (
+              <DeviceTile key={entry.model.id} entry={entry} />
+            ))}
           </ul>
         )}
       </section>

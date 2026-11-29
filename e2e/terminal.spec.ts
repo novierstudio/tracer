@@ -4,13 +4,13 @@ import { openLab, select, terminalIn } from './lab';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const bottomTerminal = (page: Page) =>
-  terminalIn(page, page.getByRole('region', { name: 'Bottom panel' }));
+  terminalIn(page, page.getByRole('region', { name: 'Sidebar' }));
 
-/** R1's console in the bottom panel's Terminal tab, focused at its first prompt. */
+/** R1's console in the sidebar's Terminal tab, focused at its first prompt. */
 async function openTerminal(page: Page) {
   await openLab(page);
   await select(page, 'dev_R1');
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
   await page.getByRole('tab', { name: 'Terminal' }).click();
   const terminal = bottomTerminal(page);
   await expect(terminal.input).toBeFocused();
@@ -20,7 +20,7 @@ async function openTerminal(page: Page) {
 
 test('configures the selected router from the Terminal tab', async ({ page }) => {
   const terminal = await openTerminal(page);
-  await expect(page.getByRole('region', { name: 'Bottom panel' })).toContainText('R1 console');
+  await expect(page.getByRole('region', { name: 'Sidebar' })).toContainText('R1 console');
 
   await terminal.run('en', 'R1#');
   await terminal.run('conf t', 'R1(config)#');
@@ -70,8 +70,8 @@ test('shell shortcuts stay quiet while the terminal has focus', async ({ page })
 test('keeps the session when the panel closes and reopens', async ({ page }) => {
   const terminal = await openTerminal(page);
   await terminal.run('enable', 'R1#');
-  await page.getByRole('button', { name: 'Hide bottom panel' }).click();
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
+  await page.getByRole('button', { name: 'Hide sidebar' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
 
   await expect(page.getByRole('tab', { name: 'Terminal' })).toHaveAttribute(
     'aria-selected',

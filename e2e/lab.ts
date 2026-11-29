@@ -248,12 +248,31 @@ export function terminalIn(page: Page, scope: Locator) {
   };
 }
 
-/** Finds a model in the device strip by searching for it, then drags it onto the canvas. */
-export async function dropDevice(page: Page, name: string, x: number, y: number) {
+/** A model's tile in the device strip, found by searching for it. */
+export async function stripTile(page: Page, name: string) {
   const strip = page.getByRole('complementary', { name: 'Device palette' });
   await strip.getByRole('searchbox', { name: 'Search devices' }).fill(name);
-  await strip
-    .getByRole('listitem')
-    .getByText(name, { exact: true })
-    .dragTo(page.getByRole('main', { name: 'Canvas' }), { targetPosition: { x, y } });
+  return strip.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) });
+}
+
+/**
+ * Carries a model from the device strip onto the canvas with the mouse, as a person drags it:
+ * press on its tile, move in steps, and let go at (x, y) in the canvas.
+ */
+export async function dropDevice(page: Page, name: string, x: number, y: number) {
+  const tile = (await (await stripTile(page, name)).boundingBox())!;
+  const canvas = (await page.getByRole('main', { name: 'Canvas' }).boundingBox())!;
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + x, canvas.y + y, { steps: 8 });
+  await page.mouse.up();
+}
+
+/**
+ * Widens the open sidebar to its widest, as dragging its left edge does, so a terminal there shows
+ * long lines unwrapped.
+ */
+export async function widenSidebar(page: Page) {
+  await page.getByRole('separator', { name: 'Resize sidebar' }).focus();
+  await page.keyboard.press('End');
 }

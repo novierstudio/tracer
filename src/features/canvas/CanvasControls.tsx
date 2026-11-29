@@ -113,7 +113,7 @@ function ArrangeButtons({ count }: { count: number }) {
   );
 }
 
-const TOOLBAR_ANNOTATIONS: AnnotationTool[] = ['note', 'text', 'area', 'ellipse'];
+const TOOLBAR_ANNOTATIONS: AnnotationTool[] = ['note', 'text', 'area', 'rectangle', 'ellipse'];
 
 /** Typing tools add under the view's centre; draw tools arm, so the next drag draws the box. */
 function AnnotationButton({ tool, drawing }: { tool: AnnotationTool; drawing: boolean }) {

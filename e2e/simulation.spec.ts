@@ -261,7 +261,7 @@ test('the Add simple PDU tool queues an echo from the clicked source to the clic
   await openRoutedLab(page);
   await enterSimulation(page);
   await skipNextHello(page);
-  // The bottom panel took room from the canvas: fit the lab into what is left.
+  // The sidebar took room from the canvas: fit the lab into what is left.
   await page.keyboard.press('1');
 
   await page.getByRole('button', { name: 'Add simple PDU' }).first().click();

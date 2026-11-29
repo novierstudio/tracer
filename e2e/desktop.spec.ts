@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fastForward, openConfig, terminalIn } from './lab';
+import { fastForward, openConfig, terminalIn, widenSidebar } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -137,9 +137,11 @@ test('sets an address in IP Configuration, then pings from the Command Prompt', 
   await prompt.run('ipconfig', 'C:\\>');
   expect(await prompt.rows()).toContain('Ethernet adapter FastEthernet0:');
 
-  // The bottom panel shows the same session, wide enough that no line wraps.
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
-  const panel = page.getByRole('region', { name: 'Bottom panel' });
+  // The sidebar shows the same session, widened so no line wraps. The window would cover it.
+  await inspector.getByRole('button', { name: 'Close window' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await widenSidebar(page);
+  const panel = page.getByRole('region', { name: 'Sidebar' });
   await panel.getByRole('tab', { name: 'Terminal' }).click();
   await expect(panel).toContainText('PC0 Command Prompt');
   const wide = terminalIn(page, panel);

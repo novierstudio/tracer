@@ -3,7 +3,6 @@ import '@xyflow/react/dist/base.css';
 import './canvas.css';
 import {
   ConnectionLineType,
-  MiniMap,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -15,7 +14,6 @@ import {
   type ColorMode,
   type Connection,
   type EdgeChange,
-  type MiniMapNodeProps,
   type NodeChange,
   type NodeMouseHandler,
   type ReactFlowInstance,
@@ -28,16 +26,14 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type DragEvent,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
-import { findDeviceModel, type DeviceModelId } from '@/devices/catalog';
 import { useRegisterCommands } from '@/features/command/registry';
 import { openWindow } from '@/features/inspector/windows';
-import { ANNOTATION_DRAG_TYPE, DEVICE_DRAG_TYPE } from '@/features/palette/DeviceStrip';
 import { TrafficOverlay } from '@/features/simulation/TrafficOverlay';
 import type { AnnotationId, AnnotationKind, DeviceId, LinkId } from '@/model';
 import { useEditor } from '@/model/react';
@@ -45,18 +41,16 @@ import { editorStore } from '@/model/store';
 import { cn } from '@/ui/cn';
 import { EmptyState } from '@/ui/empty-state';
 import { AreaNode, NoteNode, ShapeNode, TextNode } from './AnnotationNodes';
-import { ANNOTATION_KINDS, ANNOTATION_TOOLS, type AnnotationTool } from './annotations';
+import { ANNOTATION_KINDS } from './annotations';
 import { CableEdge, WirelessEdge } from './CableEdge';
 import { ToolHint, Toolbar, ZoomControls } from './CanvasControls';
 import { cableTool, useCableTool } from './cableTool';
 import { useCanvasUi } from './canvasUi';
 import {
-  addAnnotationAt,
   attachCanvas,
   canvasCommands,
   fitOptions,
   lastPointer,
-  placeDevice,
   trackPointer,
   usePortLabels,
 } from './controller';
@@ -92,7 +86,6 @@ const EDGE_TYPES = { cable: CableEdge, wireless: WirelessEdge };
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 // Middle and right drags pan, as in Packet Tracer; the left button selects and moves.
 const PAN_BUTTONS = [1, 2];
-const MINIMAP_SIZE = { width: 176, height: 112 };
 const COMMANDS = [...canvasCommands, ...selectionCommands];
 
 // React Flow reports what the user did; the store decides. Moves only come from drags, which a
@@ -191,18 +184,41 @@ function onConnect({ source, target }: Connection) {
   if (isDeviceId(source) && isDeviceId(target)) cableTool.getState().quickConnect(source, target);
 }
 
-const DROP_TYPES = [DEVICE_DRAG_TYPE, ANNOTATION_DRAG_TYPE];
-
 // A right-drag pans, so the browser's menu stays shut over the canvas, except in a text field.
 function suppressContextMenu(event: MouseEvent) {
   const target = event.target as HTMLElement;
   if (!target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault();
 }
 
-function onDragOver(event: DragEvent) {
-  if (!DROP_TYPES.some((type) => event.dataTransfer.types.includes(type))) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
+/**
+ * A right or middle press on the pane shows an open hand, and a closed one once the drag pans, as
+ * Space and drag does. The cursor is set on <html>, so it holds over nodes and outside the canvas,
+ * and the release clears it wherever it lands. A right press on a node pans nothing, so it skips.
+ */
+function holdPanCursor(event: ReactPointerEvent) {
+  if (event.pointerType !== 'mouse' || !PAN_BUTTONS.includes(event.button)) return;
+  const target = event.target as Element;
+  if (!target.closest('.react-flow__pane')) return;
+  if (event.button === 2 && target.closest('.nopan')) return;
+  const root = document.documentElement;
+  const start = { x: event.clientX, y: event.clientY };
+  root.dataset.cursor = 'grab';
+  const move = (moved: PointerEvent) => {
+    if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) > 2) {
+      root.dataset.cursor = 'grabbing';
+    }
+  };
+  const release = () => {
+    delete root.dataset.cursor;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', release);
+    window.removeEventListener('blur', release);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
 }
 
 // Fit once when the canvas opens on an existing lab. React Flow's own fitView prop would instead
@@ -220,29 +236,6 @@ function subscribeTheme(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   return () => observer.disconnect();
-}
-
-const minimapColor = (node: CanvasNode) => {
-  if (node.selected) return 'var(--accent)';
-  return node.type === 'device'
-    ? 'var(--text-3)'
-    : `var(--annotation-${node.data.annotation.color})`;
-};
-
-const minimapClass = (node: CanvasNode) => `minimap-${node.type}`;
-
-function MinimapNode({ x, y, width, height, color, selected, className }: MiniMapNodeProps) {
-  return (
-    <rect
-      className={cn('react-flow__minimap-node', className, selected && 'selected')}
-      x={x}
-      y={y}
-      width={width}
-      height={height}
-      rx={10}
-      style={{ fill: color }}
-    />
-  );
 }
 
 function useNodes(): CanvasNode[] {
@@ -342,25 +335,12 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
     if (flow.viewportInitialized) fitOnOpen(flow);
   }, [flow, lab]);
 
-  const flowPoint = (event: { clientX: number; clientY: number }) =>
-    flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-
-  const onDrop = (event: DragEvent) => {
-    const tool = event.dataTransfer.getData(ANNOTATION_DRAG_TYPE);
-    const annotation = tool in ANNOTATION_TOOLS ? (tool as AnnotationTool) : undefined;
-    const model = findDeviceModel(event.dataTransfer.getData(DEVICE_DRAG_TYPE));
-    if (!annotation && !model) return;
-    event.preventDefault();
-    element.current?.focus({ preventScroll: true });
-    if (model) placeDevice(model.id as DeviceModelId, flowPoint(event));
-    else if (annotation) addAnnotationAt(annotation, flowPoint(event));
-  };
-
   return (
     <div
       className="size-full"
       onPointerMoveCapture={(event) => trackPointer(event)}
       onPointerLeave={() => trackPointer(null)}
+      onPointerDownCapture={holdPanCursor}
       onContextMenu={suppressContextMenu}
     >
       <ReactFlow<CanvasNode, CanvasEdge>
@@ -378,8 +358,6 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
         onNodeDoubleClick={onNodeDoubleClick}
         onEdgeDoubleClick={onEdgeDoubleClick}
         onConnect={onConnect}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
         nodeOrigin={[0.5, 0.5]}
         snapToGrid={!altHeld}
         snapGrid={[GRID, GRID]}
@@ -415,21 +393,9 @@ function Flow({ element }: { element: RefObject<HTMLElement | null> }) {
         <Panel position="top-center">
           <Toolbar />
         </Panel>
-        <Panel position="bottom-right" style={{ marginRight: MINIMAP_SIZE.width + 20 }}>
+        <Panel position="bottom-right">
           <ZoomControls />
         </Panel>
-        <MiniMap
-          position="bottom-right"
-          ariaLabel="Minimap"
-          pannable
-          zoomable
-          nodeColor={minimapColor}
-          nodeClassName={minimapClass}
-          nodeComponent={MinimapNode}
-          maskStrokeWidth={1.5}
-          offsetScale={12}
-          style={MINIMAP_SIZE}
-        />
       </ReactFlow>
     </div>
   );

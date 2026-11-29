@@ -31,24 +31,26 @@
 .tracer-canvas .react-flow {
   --xy-selection-background-color: color-mix(in oklab, var(--accent) 8%, transparent);
   --xy-selection-border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
-  --xy-minimap-background-color: var(--surface-1);
-  --xy-minimap-mask-background-color: color-mix(in oklab, var(--surface-0) 65%, transparent);
-  --xy-minimap-mask-stroke-color: color-mix(in oklab, var(--accent) 70%, transparent);
-  --xy-minimap-node-background-color: var(--text-3);
 }
 
 .tracer-canvas .react-flow__panel {
   margin: 12px;
 }
 
-.tracer-canvas .react-flow__minimap {
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-pop);
-}
-
 .tracer-canvas .react-flow__pane.selection {
   cursor: default;
+}
+
+/* A right or middle drag that pans, or a device carried from the palette, holds the hand cursor
+   over everything until the release. */
+:root[data-cursor='grab'],
+:root[data-cursor='grab'] * {
+  cursor: grab !important;
+}
+
+:root[data-cursor='grabbing'],
+:root[data-cursor='grabbing'] * {
+  cursor: grabbing !important;
 }
 
 /* Devices */
@@ -62,13 +64,12 @@
 }
 
 /* The sprite sits straight on the canvas. Every state is a drop-shadow, which follows the art's
-   outline rather than a box around it. Only a device in some state pays for the filter. */
+   outline rather than a box around it. Only a device in some state pays for the filter. Hover
+   changes nothing but a faint static outline: no lift, no scale, no fade. */
 .device-tile {
   --tile-lift: drop-shadow(0 0 0 transparent);
   --tile-ring: drop-shadow(0 0 0 transparent);
-  transition:
-    filter 150ms ease-out,
-    scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .react-flow__node:hover .device-tile,
@@ -78,7 +79,7 @@
 }
 
 .react-flow__node:hover .device-tile {
-  --tile-lift: drop-shadow(0 4px 6px hsl(var(--shadow-color) / 0.35));
+  --tile-ring: drop-shadow(0 0 1px color-mix(in oklab, var(--text-3) 70%, transparent));
 }
 
 /* The hover card shows over the canvas but never takes a click meant for what lies under it.
@@ -96,9 +97,7 @@
 .react-flow__node.dragging .device-tile {
   --tile-lift: drop-shadow(0 10px 10px hsl(var(--shadow-color) / 0.4));
   scale: 0.9;
-  transition:
-    filter 120ms ease-out,
-    scale 120ms ease-out;
+  transition: scale 120ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -124,7 +123,6 @@
 
 .react-flow__node:hover .device-ports {
   display: block;
-  animation: var(--animate-fade-in);
 }
 
 .react-flow__node.dragging:hover .device-ports,
@@ -323,7 +321,8 @@
   stroke-width: 2;
 }
 
-/* Quick cable: a band along each tile edge starts a drag; another tile takes the drop. */
+/* Quick cable: a band along each tile edge starts a drag, marked only by its crosshair cursor;
+   another tile takes the drop. */
 
 .tracer-canvas .react-flow__handle.quick-band {
   position: absolute;
@@ -367,38 +366,6 @@
 .quick-band.react-flow__handle-right {
   left: auto;
   right: -6px;
-}
-
-/* A short accent dash marks each band while the device is hovered. */
-.quick-band::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  border-radius: 9999px;
-  background: var(--accent);
-  opacity: 0;
-  transition: opacity 150ms ease-out;
-}
-
-.quick-band.react-flow__handle-top::after,
-.quick-band.react-flow__handle-bottom::after {
-  width: 14px;
-  height: 3px;
-}
-
-.quick-band.react-flow__handle-left::after,
-.quick-band.react-flow__handle-right::after {
-  width: 3px;
-  height: 14px;
-}
-
-.react-flow__node:hover .quick-band::after {
-  opacity: 0.45;
-}
-
-.quick-band:hover::after {
-  opacity: 1;
 }
 
 .is-cabling .quick-band,
@@ -695,22 +662,4 @@
 
 .draw-preview[data-tool='ellipse'] {
   border-radius: 50%;
-}
-
-/* The minimap shows annotations faintly, so devices stay what it is about. */
-
-.tracer-canvas .react-flow__minimap-node.minimap-area {
-  opacity: 0.22;
-}
-
-.tracer-canvas .react-flow__minimap-node.minimap-note,
-.tracer-canvas .react-flow__minimap-node.minimap-text {
-  opacity: 0.45;
-}
-
-.tracer-canvas .react-flow__minimap-node.minimap-shape {
-  fill: none !important;
-  stroke: var(--text-3);
-  stroke-width: 6px;
-  opacity: 0.4;
 }

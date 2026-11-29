@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ListIcon, MailIcon, PlayIcon, TerminalIcon } from 'lucide-react';
+import { ListIcon, MailIcon, PanelRightCloseIcon, PlayIcon, TerminalIcon } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { formatShortcut } from '@/app/shell/shortcuts';
 import { HostPrompt } from '@/features/desktop/HostPrompt';
@@ -25,7 +25,7 @@ const emptyClass =
 
 type Tab = 'events' | 'terminal';
 
-// The shell unmounts this panel while it is collapsed; reopening it returns to the last tab.
+// The shell unmounts this panel while it is closed; reopening it returns to the last tab.
 let lastTab: Tab = 'events';
 
 /** The one selected device, whose console or Command Prompt the Terminal tab shows. */
@@ -35,7 +35,7 @@ function consoleDevice({ topology, selection }: EditorState) {
   return topology.devices[id];
 }
 
-type BottomPanelProps = { onCollapse: () => void; collapseShortcut: string };
+type SidePanelProps = { onCollapse: () => void; collapseShortcut: string };
 
 function SimulationEvents() {
   const empty = useSimulation((state) => state.frames.length === 0);
@@ -56,13 +56,12 @@ function SimulationEvents() {
           </Button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1">
+        // The sidebar is narrow, so an opened packet stacks under the list rather than beside it.
+        <div className="flex min-h-0 flex-1 flex-col">
           <div
             className={cn(
               'flex min-h-0 flex-col',
-              selected
-                ? 'w-[32%] max-w-[30rem] min-w-[18rem] shrink-0 border-r border-line'
-                : 'flex-1',
+              selected ? 'h-[38%] min-h-32 shrink-0 border-b border-line' : 'flex-1',
             )}
           >
             <EventList />
@@ -94,7 +93,7 @@ function RealtimeEvents() {
   );
 }
 
-export function BottomPanel({ onCollapse, collapseShortcut }: BottomPanelProps) {
+export function SidePanel({ onCollapse, collapseShortcut }: SidePanelProps) {
   const [tab, setTab] = useState(lastTab);
   const mode = useSimulation((state) => state.mode);
   const device = useEditor(consoleDevice);
@@ -109,7 +108,7 @@ export function BottomPanel({ onCollapse, collapseShortcut }: BottomPanelProps) 
   };
 
   return (
-    <section aria-label="Bottom panel" className="flex h-full flex-col bg-surface-1">
+    <section aria-label="Sidebar" className="flex min-h-0 flex-1 flex-col bg-surface-1">
       <Tabs
         value={tab}
         onValueChange={selectTab}
@@ -133,15 +132,15 @@ export function BottomPanel({ onCollapse, collapseShortcut }: BottomPanelProps) 
               {device.kind === 'pc' || device.kind === 'server' ? 'Command Prompt' : 'console'}
             </p>
           )}
-          <Tooltip label="Hide bottom panel" shortcut={collapseShortcut}>
+          <Tooltip label="Hide sidebar" shortcut={collapseShortcut}>
             <Button
               variant="ghost"
               size="icon-sm"
               className="ml-auto shrink-0"
-              aria-label="Hide bottom panel"
+              aria-label="Hide sidebar"
               onClick={onCollapse}
             >
-              <ChevronDownIcon />
+              <PanelRightCloseIcon />
             </Button>
           </Tooltip>
         </div>

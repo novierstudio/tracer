@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LAB, select, terminalIn } from './lab';
+import { LAB, select, terminalIn, widenSidebar } from './lab';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -54,9 +54,11 @@ async function open(page: Page, device: string) {
   await expect(page.locator('.react-flow__pane')).toBeVisible();
   await page.evaluate((lab) => (window as unknown as DevWindow).tracer.loadLab(lab), TOPOLOGY);
   await select(page, device);
-  await page.getByRole('button', { name: 'Toggle bottom panel' }).click();
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  // Widest, so IOS lines do not wrap.
+  await widenSidebar(page);
   await page.getByRole('tab', { name: 'Terminal' }).click();
-  const terminal = terminalIn(page, page.getByRole('region', { name: 'Bottom panel' }));
+  const terminal = terminalIn(page, page.getByRole('region', { name: 'Sidebar' }));
   await expect(terminal.input).toBeFocused();
   return terminal;
 }
